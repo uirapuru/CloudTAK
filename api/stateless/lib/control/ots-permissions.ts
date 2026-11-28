@@ -49,7 +49,7 @@ export class OtsPermissionsControl {
     async account(username: string): Promise<AccountPermissions> {
         const body = await this.call(`/users/${encodeURIComponent(username)}`);
         return {
-            username: String(body.username ?? username),
+            username: typeof body.username === 'string' ? body.username : username,
             active: body.active !== false,
             administrator: body.administrator === true,
             roles: strings(body.roles),
