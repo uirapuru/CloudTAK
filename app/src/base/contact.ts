@@ -3,6 +3,7 @@ import type { Observable } from 'dexie';
 import type { Contact as TAKContact } from '../types.ts';
 import { server } from '../std.ts';
 import BaseInterface from './interface.ts';
+import HiddenAccounts from './hidden-accounts.ts';
 import type {
     BaseInterface_ListOptions,
     BaseInterface_FromOptions
@@ -23,13 +24,13 @@ export default class ContactManager extends BaseInterface {
 
     static liveCount(): Observable<number> {
         return liveQuery(async () => {
-            return await db.contact.count();
+            return (await HiddenAccounts.filter(await db.contact.toArray())).length;
         });
     }
 
     static liveList(): Observable<TAKContact[]> {
         return liveQuery(async () => {
-            return await db.contact.toArray();
+            return await HiddenAccounts.filter(await db.contact.toArray());
         });
     }
 
@@ -49,7 +50,7 @@ export default class ContactManager extends BaseInterface {
             });
         }
 
-        return await collection.toArray();
+        return await HiddenAccounts.filter(await collection.toArray());
     }
 
     static async from(
