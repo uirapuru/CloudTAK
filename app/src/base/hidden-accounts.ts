@@ -30,18 +30,21 @@ export default class HiddenAccounts {
 
     static async keys(opts: { refresh?: boolean } = {}): Promise<Set<string>> {
         if (!this.cached || opts.refresh) {
-            this.cached = (async () => {
-                try {
-                    const res = await std('/api/hidden-accounts') as { items?: Array<{ key: string }> };
-                    return new Set((res.items ?? []).map((i) => i.key));
-                } catch (err) {
-                    console.error('Failed to load hidden accounts', err);
-                    return new Set<string>();
-                }
+            const pending = (async () => {
+                const res = await std('/api/hidden-accounts') as { items?: Array<{ key: string }> };
+                return new Set((res.items ?? []).map((i) => i.key));
             })();
+            this.cached = pending;
+            // A failed fetch is not cached: the next keys() retries
+            pending.catch(() => { if (this.cached === pending) this.cached = undefined; });
         }
 
-        return await this.cached;
+        try {
+            return await this.cached;
+        } catch (err) {
+            console.error('Failed to load hidden accounts', err);
+            return new Set<string>();
+        }
     }
 
     static async filter<T extends ContactLike>(contacts: T[]): Promise<T[]> {

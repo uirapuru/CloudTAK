@@ -510,7 +510,7 @@ async function loadObjects(): Promise<void> {
 
 async function loadBot(): Promise<void> {
     try {
-        bot.value = findBotContact(await ContactManager.list());
+        bot.value = findBotContact(await ContactManager.listAll());
     } catch {
         bot.value = undefined;
     }

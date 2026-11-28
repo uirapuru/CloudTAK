@@ -81,4 +81,18 @@ describe('hidden accounts', () => {
         await HiddenAccounts.keys({ refresh: true });
         expect(std).toHaveBeenCalledTimes(2);
     });
+
+    it('a failed fetch is retried on the next call', async () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        std.mockRejectedValueOnce(new Error('boom'));
+        expect((await HiddenAccounts.keys()).size).toBe(0);
+        expect((await HiddenAccounts.keys()).has('bot')).toBe(true);
+        expect(std).toHaveBeenCalledTimes(2);
+        err.mockRestore();
+    });
+
+    it('count and listAll', async () => {
+        expect(await ContactManager.count()).toBe(1);
+        expect(await ContactManager.listAll()).toHaveLength(4);
+    });
 });

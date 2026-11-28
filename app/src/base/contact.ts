@@ -18,8 +18,14 @@ export type Contact_FromOptions = BaseInterface_FromOptions;
 export default class ContactManager extends BaseInterface {
     static readonly listCacheKey = 'contact';
 
+    /** Filtered like liveCount(): hidden accounts are not counted. */
     static async count(): Promise<number> {
-        return await db.contact.count();
+        return (await HiddenAccounts.filter(await db.contact.toArray())).length;
+    }
+
+    /** Unfiltered listing for features that must keep working with hidden accounts (e.g. the AI buddy lookup). */
+    static async listAll(): Promise<TAKContact[]> {
+        return await db.contact.toArray();
     }
 
     static liveCount(): Observable<number> {

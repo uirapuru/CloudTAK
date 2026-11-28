@@ -30,6 +30,7 @@ const std = vi.fn();
 const downloadUrl = vi.fn(async () => {});
 const push = vi.fn(async () => {});
 let contacts: Array<{ uid: string; callsign: string }> = [];
+let hiddenUid = '';
 let features: unknown[] = [];
 const filter = vi.fn(async () => new Set(features));
 
@@ -40,7 +41,7 @@ vi.mock('../../../std.ts', () => ({
 }));
 
 vi.mock('../../../base/contact.ts', () => ({
-    default: { list: async () => contacts },
+    default: { list: async () => contacts.filter((c) => c.uid !== hiddenUid), listAll: async () => contacts },
 }));
 
 vi.mock('../../../stores/map.ts', () => ({
@@ -332,6 +333,14 @@ describe('MenuAiChat', () => {
         expect(button.attributes('disabled')).toBeUndefined();
         await button.trigger('click');
         expect(push).toHaveBeenCalledWith('/menu/chats/new?callsign=Hal9000&uid=ai_buddy');
+    });
+
+    it('still finds the bot when its account is hidden', async () => {
+        hiddenUid = 'ai_buddy';
+        const wrapper = mountMenu();
+        await flushPromises();
+        expect(wrapper.find('[data-testid="ai-bot-chat"]').attributes('disabled')).toBeUndefined();
+        hiddenUid = '';
     });
 
     it('disables the chat shortcut without the bot contact', async () => {
