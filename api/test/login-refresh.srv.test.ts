@@ -5,6 +5,7 @@ import ws from 'ws';
 import { sql } from 'drizzle-orm';
 import { ProfileSession } from '../common/schema.js';
 import Flight from './flight.js';
+import { otsAccountsControl } from '../stateless/lib/control/ots-accounts.js';
 import { rawDataToString } from '../common/stringify.js';
 
 const flight = new Flight();
@@ -354,6 +355,19 @@ test('DELETE: api/user/user@example.com/session/:session - logout revokes login 
     }
 });
 
+test('Stub OTS: demoted user has no role_admin', async () => {
+    process.env.OTS_ADMIN_PASSWORD = 'x';
+    const ctl = otsAccountsControl(flight.config!.server.webtak);
+    ctl.fetch = (async (input: string | URL | Request) => {
+        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://ots.test');
+        const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+        if (url.pathname === '/api/login') return json({ response: { user: { authentication_token: 'SESSION' } } });
+        const m = url.pathname.match(/^\/api\/taklab\/permissions\/users\/([^/]+)$/);
+        if (m) return json({ success: true, username: decodeURIComponent(m[1]), active: true, administrator: false, roles: ['user'], permissions: [] });
+        return json({ success: false }, 404);
+    }) as typeof fetch;
+});
+
 test('GET: api/login - session token access follows the profile, not the claim', async () => {
     try {
         const login = await flight.fetch('/api/login', {
@@ -404,7 +418,7 @@ test('GET: api/login - session token access follows the profile, not the claim',
             auth: { bearer: token },
         }, false);
 
-        assert.equal(users.status, 401);
+        assert.equal(users.status, 403);
     } catch (err) {
         assert.ifError(err);
     }

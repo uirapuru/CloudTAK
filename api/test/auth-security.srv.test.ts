@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import jwt from 'jsonwebtoken';
 import Flight from './flight.js';
+import { otsAccountsControl } from '../stateless/lib/control/ots-accounts.js';
 
 const flight = new Flight();
 
@@ -76,13 +77,26 @@ test('Security: a query token is only accepted where the route declares it', asy
     assert.equal(allowed.status, 200);
 });
 
+test('Stub OTS: plain user without role_admin', async () => {
+    process.env.OTS_ADMIN_PASSWORD = 'x';
+    const ctl = otsAccountsControl(flight.config!.server.webtak);
+    ctl.fetch = (async (input: string | URL | Request) => {
+        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://ots.test');
+        const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+        if (url.pathname === '/api/login') return json({ response: { user: { authentication_token: 'SESSION' } } });
+        const m = url.pathname.match(/^\/api\/taklab\/permissions\/users\/([^/]+)$/);
+        if (m) return json({ success: true, username: decodeURIComponent(m[1]), active: true, administrator: false, roles: ['user'], permissions: [] });
+        return json({ success: false }, 404);
+    }) as typeof fetch;
+});
+
 test('Security: an admin route rejects other users', async () => {
     const denied = await raw('/api/user', {
         headers: { authorization: `Bearer ${flight.token.user}` },
     });
 
-    assert.equal(denied.status, 401);
-    assert.equal(denied.body.message, 'User must be a System Administrator to access this resource');
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.message, 'Uprawnieniami kont zarządza administrator albo konto z uprawnieniem role_admin');
 
     const allowed = await raw('/api/user', {
         headers: { authorization: `Bearer ${flight.token.admin}` },
