@@ -91,6 +91,12 @@ describe('hidden accounts', () => {
         err.mockRestore();
     });
 
+    it('throwOnError rethrows a failed fetch instead of an empty set', async () => {
+        std.mockRejectedValueOnce(new Error('boom'));
+        await expect(HiddenAccounts.keys({ throwOnError: true })).rejects.toThrow('boom');
+        expect((await HiddenAccounts.keys()).has('bot')).toBe(true);
+    });
+
     it('count and listAll', async () => {
         expect(await ContactManager.count()).toBe(1);
         expect(await ContactManager.listAll()).toHaveLength(4);

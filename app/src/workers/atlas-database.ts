@@ -122,6 +122,8 @@ export default class AtlasDatabase {
     // taklab: ukryte konta (prezentacja) - klucze i uid kontaktów z ostatniego odświeżenia
     hiddenKeys: Set<string>;
     hiddenContactUids: Set<string>;
+    // Only the latest refreshHiddenAccounts() call may apply its result
+    private hiddenGeneration = 0;
 
     constructor(atlas: Atlas) {
         this.atlas = atlas;
@@ -195,8 +197,21 @@ export default class AtlasDatabase {
      * so the next diff() takes them off or puts them back on the map
      */
     async refreshHiddenAccounts(opts: { refresh?: boolean } = {}): Promise<void> {
-        const keys = await HiddenAccounts.keys({ refresh: opts.refresh ?? true });
-        const contacts = await db.contact.toArray();
+        const generation = ++this.hiddenGeneration;
+
+        let keys: Set<string>;
+        let contacts: Array<{ uid: string, notes?: string | null }>;
+        try {
+            keys = await HiddenAccounts.keys({ refresh: opts.refresh ?? true, throwOnError: true });
+            contacts = await db.contact.toArray();
+        } catch (err) {
+            // Keep the last known set - a failed fetch must not unhide everyone
+            console.error('Failed to refresh hidden accounts', err);
+            return;
+        }
+
+        // A newer refresh started meanwhile - its result wins
+        if (generation !== this.hiddenGeneration) return;
 
         const before = new Set<string>();
         for (const id of this.cots.keys()) {
@@ -377,7 +392,7 @@ export default class AtlasDatabase {
 
         for (const id of this.pendingUnhide.values()) {
             const cot = this.cots.get(id);
-            if (!cot || cot.is_self || this.isAccountHidden(id)) continue;
+            if (!cot || cot.is_self || staleDelete.has(id) || this.isAccountHidden(id)) continue;
 
             const render = this.rendered(cot, now);
             diff.add.push(render);
@@ -579,7 +594,7 @@ export default class AtlasDatabase {
             skipNetwork?: boolean
         } = {}
     ): Promise<void> {
-        const cots = await this.filter(filter, opts);
+        const cots = await this.filter(filter, { ...opts, includeHidden: true });
 
         const all = [];
         for (const cot of cots.values()) {
@@ -600,6 +615,8 @@ export default class AtlasDatabase {
         opts: {
             limit?: number;
             mission?: boolean,
+            // Include markers of hidden accounts - for operations on the raw store
+            includeHidden?: boolean,
         } = {}
     ): Promise<Set<COT>> {
         const cots: Set<COT> = new Set();
@@ -608,6 +625,7 @@ export default class AtlasDatabase {
 
         for (const cot of this.cots.values()) {
             if (this.pendingDelete.has(cot.id)) continue;
+            if (!opts.includeHidden && this.isAccountHidden(cot.id)) continue;
             if (await expression.evaluate(cot.as_feature()) === true) {
                 cots.add(cot);
             }
@@ -674,6 +692,7 @@ export default class AtlasDatabase {
         for (const cot of this.cots.values()) {
             if (full()) break;
             if (this.pendingDelete.has(cot.id)) continue;
+            if (this.isAccountHidden(cot.id)) continue;
 
             const hit = match(cot.properties);
             if (hit === 'callsign') byCallsign.push(cot);
@@ -780,6 +799,7 @@ export default class AtlasDatabase {
         }
 
         for (const cot of this.cots.values()) {
+            if (this.isAccountHidden(cot.id)) continue;
             if (booleanWithin(cot.as_feature(), poly)) {
                 within.add(cot)
             }
@@ -799,7 +819,7 @@ export default class AtlasDatabase {
         const feats: Map<string, MapSnapshotFeature> = new Map();
 
         for (const cot of this.cots.values()) {
-            if (cot.is_self) continue;
+            if (cot.is_self || this.isAccountHidden(cot.id)) continue;
 
             const feat = mapSnapshotFeature(cot);
             if (feat) feats.set(feat.id, feat);

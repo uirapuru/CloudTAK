@@ -18,8 +18,10 @@ import HiddenAccounts from '../base/hidden-accounts.ts';
 import COT from '../base/cot.ts';
 import type Atlas from '../workers/atlas.ts';
 import type { InputFeature } from '../types.ts';
+import type { Polygon } from 'geojson';
 
 let keys = new Set<string>();
+let failFetch = false;
 
 function skittle(uid: string, coordinates: [number, number] = [1, 2]): InputFeature {
     const now = Date.now();
@@ -67,7 +69,14 @@ function updatedIds(diff: { update?: Array<{ id: unknown }> }): unknown[] {
 
 beforeEach(async () => {
     keys = new Set();
-    vi.spyOn(HiddenAccounts, 'keys').mockImplementation(async () => new Set(keys));
+    failFetch = false;
+    vi.spyOn(HiddenAccounts, 'keys').mockImplementation(async (opts) => {
+        if (failFetch) {
+            if (opts?.throwOnError) throw new Error('offline');
+            return new Set();
+        }
+        return new Set(keys);
+    });
     createNotification.mockClear();
     FeatureWriter.reset();
     await db.feature.clear();
@@ -188,5 +197,100 @@ describe('AtlasDatabase hidden accounts', () => {
 
         await store.add(skittle('U9'), { skipMissionLookup: true });
         expect(createNotification).toHaveBeenCalledTimes(1);
+    });
+
+    async function hiddenU1(): Promise<AtlasDatabase> {
+        await db.contact.put({ uid: 'U1', notes: 'bot', callsign: 'U1' } as never);
+        keys = new Set(['bot']);
+        const store = setup();
+        await store.refreshHiddenAccounts();
+        await store.add(skittle('U1'), { skipMissionLookup: true });
+        await store.add(skittle('U2'), { skipMissionLookup: true });
+        return store;
+    }
+
+    it('search skips a hidden account', async () => {
+        const store = await hiddenU1();
+        const ids = [...await store.search('U')].map((c) => c.id);
+        expect(ids).not.toContain('U1');
+        expect(ids).toContain('U2');
+    });
+
+    it('map snapshot for chat skips a hidden account', async () => {
+        const store = await hiddenU1();
+        const ids = (await store.snapshotFeatures()).map((f) => f.id);
+        expect(ids).not.toContain('U1');
+        expect(ids).toContain('U2');
+    });
+
+    it('filter skips a hidden account unless includeHidden', async () => {
+        const store = await hiddenU1();
+        const filtered = [...await store.filter('$exists(properties.group)')].map((c) => c.id);
+        expect(filtered).not.toContain('U1');
+        expect(filtered).toContain('U2');
+
+        const raw = [...await store.filter('$exists(properties.group)', { includeHidden: true })].map((c) => c.id);
+        expect(raw).toContain('U1');
+    });
+
+    it('filterRemove still reaches a hidden account', async () => {
+        const store = await hiddenU1();
+        vi.spyOn(store, 'remove').mockResolvedValue(undefined);
+        await store.filterRemove('properties.callsign = "U1"', { skipNetwork: true });
+        expect(store.remove).toHaveBeenCalledWith('U1', expect.anything());
+    });
+
+    it('lasso touching skips a hidden account', async () => {
+        const store = await hiddenU1();
+        const poly = { type: 'Polygon', coordinates: [[[0, 0], [3, 0], [3, 3], [0, 3], [0, 0]]] } as Polygon;
+        const ids = [...await store.touching(poly)].map((c) => c.id);
+        expect(ids).not.toContain('U1');
+        expect(ids).toContain('U2');
+    });
+
+    it('a failed key fetch keeps the last known hidden set', async () => {
+        const store = await hiddenU1();
+        await store.diff();
+
+        failFetch = true;
+        await store.refreshHiddenAccounts();
+
+        expect(store.isAccountHidden('U1')).toBe(true);
+        expect(addedIds(await store.diff())).not.toContain(COT.vectorId('U1'));
+    });
+
+    it('a stale refresh completing late does not override a newer one', async () => {
+        const store = await hiddenU1();
+        await store.diff();
+
+        let release!: (v: Set<string>) => void;
+        vi.mocked(HiddenAccounts.keys)
+            .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }))
+            .mockImplementationOnce(async () => new Set(['bot']));
+
+        // Older refresh would unhide, newer keeps it hidden
+        const older = store.refreshHiddenAccounts();
+        await store.refreshHiddenAccounts();
+        release(new Set());
+        await older;
+
+        expect(store.isAccountHidden('U1')).toBe(true);
+        expect(addedIds(await store.diff())).not.toContain(COT.vectorId('U1'));
+    });
+
+    it('unhide and stale delete in the same diff leave no marker', async () => {
+        const store = await hiddenU1();
+        await store.diff();
+
+        const cot = store.cots.get('U1')!;
+        cot.properties.stale = new Date(Date.now() - 1000).toISOString();
+
+        keys = new Set();
+        await store.refreshHiddenAccounts();
+
+        const diff = await store.diff();
+        expect(addedIds(diff)).not.toContain(COT.vectorId('U1'));
+        expect(diff.remove).toContain(COT.vectorId('U1'));
+        expect(store.cots.has('U1')).toBe(false);
     });
 });

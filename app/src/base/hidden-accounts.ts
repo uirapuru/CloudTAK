@@ -28,7 +28,11 @@ export function hiddenUids(keys: ReadonlySet<string>, contacts: ContactLike[]): 
 export default class HiddenAccounts {
     private static cached: Promise<Set<string>> | undefined;
 
-    static async keys(opts: { refresh?: boolean } = {}): Promise<Set<string>> {
+    /**
+     * By default a failed fetch yields an empty set (fail-open). With
+     * `throwOnError` the error is rethrown so a caller can keep its last known set.
+     */
+    static async keys(opts: { refresh?: boolean, throwOnError?: boolean } = {}): Promise<Set<string>> {
         if (!this.cached || opts.refresh) {
             const pending = (async () => {
                 const res = await std('/api/hidden-accounts') as { items?: Array<{ key: string }> };
@@ -42,6 +46,7 @@ export default class HiddenAccounts {
         try {
             return await this.cached;
         } catch (err) {
+            if (opts.throwOnError) throw err;
             console.error('Failed to load hidden accounts', err);
             return new Set<string>();
         }
