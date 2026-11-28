@@ -12,6 +12,7 @@ import * as Default from '../lib/limits.js';
 import ProfileControl from '../lib/control/profile.js';
 import UserControl from '../lib/control/user.js';
 import Provider from '../lib/provider.js';
+import { otsPermissionsControl } from '../lib/control/ots-permissions.js';
 
 const UserResponse = Type.Composite([
     ProfileResponse,
@@ -61,10 +62,11 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             total: Type.Integer(),
             items: Type.Array(ProfileListResponse),
         }),
-        security: Auth.security({ admin: true }),
+        security: Auth.security({}),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req);
+            const caller = await Auth.as_user(config, req);
+            if (!caller.is_admin()) await otsPermissionsControl(config.server.webtak).requireManager(caller);
 
             const columns = getTableColumns(Profile);
             const column = columns[req.query.sort as keyof typeof columns];
@@ -172,10 +174,11 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             username: Type.String(),
         }),
         res: UserResponse,
-        security: Auth.security({ admin: true }),
+        security: Auth.security({}),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req);
+            const caller = await Auth.as_user(config, req);
+            if (!caller.is_admin()) await otsPermissionsControl(config.server.webtak).requireManager(caller);
 
             const profile = await profileControl.from(req.params.username);
 
