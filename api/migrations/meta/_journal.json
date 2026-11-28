@@ -1646,6 +1646,13 @@
       "when": 1795480266203,
       "tag": "0235_area_packages_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1795891914770,
+      "tag": "0236_taklab_hidden_accounts",
+      "breakpoints": true
     }
   ]
 }

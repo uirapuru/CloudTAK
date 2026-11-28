@@ -775,6 +775,12 @@ export const Setting = pgTable('settings', {
     value: text().notNull().default(''),
 });
 
+export const TaklabHiddenAccount = pgTable('taklab_hidden_accounts', {
+    key: text().primaryKey(),
+    created: timestamp({ withTimezone: true, mode: 'string' }).notNull().default(sql`Now()`),
+    username: text().notNull(),
+});
+
 export const Server = pgTable('server', {
     id: serial().primaryKey(),
     created: timestamp({ withTimezone: true, mode: 'string' }).notNull().default(sql`Now()`),

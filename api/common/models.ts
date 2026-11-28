@@ -21,6 +21,7 @@ import * as pgtypes from './schema.js';
 export default class Models {
     Basemap: Basemap;
     AreaPackage: Modeler<typeof pgtypes.AreaPackage>;
+    TaklabHiddenAccount: Modeler<typeof pgtypes.TaklabHiddenAccount>;
     Import: Import;
     ImportResult: Modeler<typeof pgtypes.ImportResult>;
     Data: Data;
@@ -129,6 +130,7 @@ export default class Models {
         this.ProfilePasskey = new ProfilePasskey(pg);
         this.Basemap = new Basemap(pg);
         this.AreaPackage = new Modeler(pg, pgtypes.AreaPackage);
+        this.TaklabHiddenAccount = new Modeler(pg, pgtypes.TaklabHiddenAccount);
         this.Import = new Import(pg);
         this.ImportResult = new Modeler(pg, pgtypes.ImportResult);
         this.VideoLease = new Modeler(pg, pgtypes.VideoLease);
