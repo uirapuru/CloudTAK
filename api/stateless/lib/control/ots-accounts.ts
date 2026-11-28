@@ -209,6 +209,14 @@ export class OtsAccountsControl {
         };
     }
 
+    /**
+     * One request with the admin session for the sibling controls (permissions).
+     * The session token stays inside this class; without OTS_ADMIN_PASSWORD it is a 404.
+     */
+    async adminRequest(path: string, init?: RequestInit): Promise<Response> {
+        return await this.request(this.requireSettings(), path, init);
+    }
+
     async list(caller: string): Promise<OtsAccount[]> {
         return await this.authorized(this.requireSettings(), caller);
     }
