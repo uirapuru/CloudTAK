@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { std } = vi.hoisted(() => ({
-    std: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({})),
+    std: vi.fn(async (...args: unknown[]): Promise<unknown> => { void args; return {}; }),
 }));
 
 vi.mock('../std.ts', () => ({
