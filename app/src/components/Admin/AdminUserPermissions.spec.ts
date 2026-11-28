@@ -144,6 +144,42 @@ describe('Admin/AdminUserPermissions', () => {
         }
     });
 
+    it('failed hidden list load disables the hide toggle, a toggle error does not', async () => {
+        setup();
+        keys.mockRejectedValue(new Error('Brak sieci'));
+        const wrapper = await mountIt();
+        const box = wrapper.find('input[data-hide]');
+        expect(wrapper.find('[data-error="hide"]').text()).toBe('Brak sieci');
+        expect(box.attributes('disabled')).toBeDefined();
+
+        setup();
+        const ok = await mountIt();
+        const okBox = ok.find('input[data-hide]');
+        std.mockRejectedValueOnce(new Error('Brak uprawnień'));
+        await okBox.setValue(true);
+        await flushPromises();
+        expect(okBox.attributes('disabled')).toBeUndefined();
+    });
+
+    it('hide toggle is disabled while loading', async () => {
+        setup();
+        keys.mockReturnValue(new Promise(() => undefined));
+        const wrapper = mount(AdminUserPermissions, { props: { username: 'jan' }, global: { plugins: [i18n] } });
+        await flushPromises();
+        expect(wrapper.find('input[data-hide]').attributes('disabled')).toBeDefined();
+    });
+
+    it('hidden state matches the account name case-insensitively', async () => {
+        std.mockImplementation(async (url: string) => {
+            if (url === '/api/ots/permissions/roles') return { items: ROLES };
+            return { permissions: [] };
+        });
+        keys.mockResolvedValue(new Set(['jan']));
+        const wrapper = mount(AdminUserPermissions, { props: { username: 'Jan' }, global: { plugins: [i18n] } });
+        await flushPromises();
+        expect((wrapper.find('input[data-hide]').element as HTMLInputElement).checked).toBe(true);
+    });
+
     it('requests roles, account and hidden accounts in parallel', async () => {
         setup();
         mount(AdminUserPermissions, { props: { username: 'jan' }, global: { plugins: [i18n] } });

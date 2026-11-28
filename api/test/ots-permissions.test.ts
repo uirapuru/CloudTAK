@@ -129,10 +129,24 @@ test('role_admin cannot revoke own role_admin, administrator can', async () => {
     assert.ok(!left.includes('role_admin'));
 });
 
-test('LDAP: non-admin cannot manage, system_admin gets the OTS message', async () => {
+test('caller without an OTS account is not a manager (403)', async () => {
+    const ots = fakeOts({});
+    const { perms } = make(ots);
+    await assert.rejects(perms.requireManager(caller('ghost')), status(403));
+});
+
+test('role_admin cannot revoke own role_admin typed in another case', async () => {
+    const ots = fakeOts({ ra: ['user', 'role_admin'], RA: ['user', 'role_admin'] });
+    const { perms } = make(ots);
+    await assert.rejects(perms.revoke(caller('ra'), 'RA', 'role_admin'), status(403));
+    assert.equal(ots.counts['DELETE /api/taklab/permissions/users/RA/roles/role_admin'], undefined);
+});
+
+test('LDAP: non-admin gets the OTS LDAP message, not the manager 403', async () => {
     const ots = fakeOts({ plain: ['user'] }, { ldap: true });
     const { perms } = make(ots);
-    await assert.rejects(perms.requireManager(caller('plain')), status(403));
+    await assert.rejects(perms.requireManager(caller('plain')),
+        (err: { status: number; safe?: string }) => err.status === 400 && err.safe === LDAP);
     await assert.rejects(perms.account('jan'),
         (err: { status: number; safe?: string }) => err.status === 400 && err.safe === LDAP);
     await assert.rejects(perms.roles(caller('boss', true)),

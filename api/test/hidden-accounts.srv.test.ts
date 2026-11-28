@@ -76,6 +76,12 @@ test('DELETE removes, second DELETE is 200; plain is 403', async () => {
     assert.deepEqual((await call('GET', '/api/hidden-accounts', 'plain')).body, { items: [] });
 });
 
+test('DELETE matches the key case-insensitively', async () => {
+    assert.equal((await call('PUT', '/api/hidden-accounts/Jan', 'ra')).status, 200);
+    assert.equal((await call('DELETE', '/api/hidden-accounts/jan', 'ra')).status, 200);
+    assert.deepEqual((await call('GET', '/api/hidden-accounts', 'plain')).body, { items: [] });
+});
+
 test('uid key with dashes and colon is accepted', async () => {
     assert.equal((await call('PUT', '/api/hidden-accounts/ANDROID-abc:1', 'ra')).status, 200);
     assert.equal((await call('PUT', '/api/hidden-accounts/a%20b', 'ra')).status, 400);

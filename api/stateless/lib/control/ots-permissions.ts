@@ -3,6 +3,8 @@ import { OtsAccountsControl, otsAccountsControl } from './ots-accounts.js';
 
 const BASE = '/api/taklab/permissions';
 const MANAGER_ROLES = ['administrator', 'role_admin'];
+/** OTS 400 for an unknown account (taklab_permissions_api.py). */
+const MISSING_ACCOUNT = /^Konto .* nie istnieje$/;
 
 /** The caller as the routes know it; `email` carries the CloudTAK (= OTS) username. */
 export type Caller = { email: string; is_admin(): boolean };
@@ -78,7 +80,9 @@ export class OtsPermissionsControl {
         try {
             account = await this.account(caller.email);
         } catch (err) {
-            if (err instanceof Err && err.status === 400) {
+            // A caller without an OTS account is simply not a manager; any other
+            // OTS 400 (e.g. LDAP mode) keeps its own message.
+            if (err instanceof Err && err.status === 400 && MISSING_ACCOUNT.test(err.safe || '')) {
                 throw new Err(403, null, 'Uprawnieniami kont zarządza administrator albo konto z uprawnieniem role_admin');
             }
             throw err;
@@ -108,7 +112,8 @@ export class OtsPermissionsControl {
         // "not from yourself" guard never fires: CloudTAK enforces it.
         if (!caller.is_admin()) {
             await this.requireManager(caller);
-            if (role === 'role_admin' && username === caller.email) {
+            // OTS (Flask-Security) matches usernames case-insensitively.
+            if (role === 'role_admin' && username.toLowerCase() === caller.email.toLowerCase()) {
                 const own = await this.account(caller.email);
                 if (!own.administrator) throw new Err(403, null, 'Nie możesz odebrać sobie uprawnienia role_admin');
             }

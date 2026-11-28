@@ -52,7 +52,7 @@
                 type='checkbox'
                 data-hide='1'
                 :checked='hidden'
-                :disabled='hideBusy'
+                :disabled='hideBusy || loading || hideLoadFailed'
                 @change='toggleHidden(($event.target as HTMLInputElement))'
             >
             <span
@@ -94,6 +94,8 @@ const loading = ref(true);
 const loadError = ref('');
 const hideError = ref('');
 const hideBusy = ref(false);
+// Without the current list the toggle could only guess its state
+const hideLoadFailed = ref(false);
 const busy = ref<Set<string>>(new Set());
 const errors = reactive<Record<string, string>>({});
 
@@ -117,8 +119,12 @@ onMounted(async () => {
     if (accountRes.status === 'fulfilled') granted.value = new Set(accountRes.value.permissions);
     else loadError.value = message(accountRes.reason);
 
-    if (hiddenRes.status === 'fulfilled') hidden.value = hiddenRes.value.has(props.username);
-    else hideError.value = message(hiddenRes.reason);
+    // keys() holds lowercased keys: OTS account names are case-insensitive
+    if (hiddenRes.status === 'fulfilled') hidden.value = hiddenRes.value.has(props.username.toLowerCase());
+    else {
+        hideError.value = message(hiddenRes.reason);
+        hideLoadFailed.value = true;
+    }
 
     loading.value = false;
 });
@@ -160,8 +166,8 @@ async function toggleHidden(box: HTMLInputElement): Promise<void> {
         return;
     }
 
-    // Map markers update at once. Contact lists are Dexie liveQuery views that do not observe
-    // this cache, so they pick the change up on their next contact update.
+    // Map markers update at once; the fresh set is shared through Dexie, so
+    // contact lists here and in other tabs re-evaluate as well.
     try {
         await HiddenAccounts.keys({ refresh: true });
         await mapStore.worker.db.refreshHiddenAccounts();

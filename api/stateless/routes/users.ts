@@ -37,6 +37,16 @@ const UserPatchBody = Type.Object({
 type UserPatchBodyType = Static<typeof UserPatchBody>;
 type UserPatchValue = UserPatchBodyType[keyof UserPatchBodyType];
 
+/**
+ * Drops the stored client certificate and key (Profile.auth). The response
+ * schema strips unknown keys too, but that must not be the only guard.
+ */
+function withoutAuth<T extends object>(profile: T): T {
+    const copy = { ...profile } as T & { auth?: unknown };
+    delete copy.auth;
+    return copy;
+}
+
 export default async function router(schema: Schema, config: ConfigStateless) {
     const profileControl = new ProfileControl(config);
     const userControl = new UserControl(config);
@@ -97,10 +107,13 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             res.json({
                 total: pgres.length ? parseInt(pgres[0].count) : 0,
                 items: profiles.map((user) => {
+                    // The client certificate and key never leave the server,
+                    // even if the response schema stopped stripping them.
+                    const { auth, ...rest } = user;
                     return {
                         active: presence[user.username].active,
-                        certificate: Provider.certificate(user.auth?.cert),
-                        ...user,
+                        certificate: Provider.certificate(auth?.cert),
+                        ...rest,
                         name: user.name || 'Unknown',
                     };
                 }),
@@ -155,7 +168,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 await userControl.disable(req.params.username, profileBody.disabled);
             }
 
-            const profile = await profileControl.from(req.params.username);
+            const profile = withoutAuth(await profileControl.from(req.params.username));
 
             res.json({
                 ...profile,
@@ -180,7 +193,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             const caller = await Auth.as_user(config, req);
             if (!caller.is_admin()) await otsPermissionsControl(config.server.webtak).requireManager(caller);
 
-            const profile = await profileControl.from(req.params.username);
+            const profile = withoutAuth(await profileControl.from(req.params.username));
 
             const cert = (await config.models.Profile.from(req.params.username)).auth?.cert;
             const certificate = Provider.certificate(cert);

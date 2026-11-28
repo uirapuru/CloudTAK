@@ -1,5 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, sql } from 'drizzle-orm';
 import Schema from '@openaddresses/batch-schema';
 import Err from '@openaddresses/batch-error';
 import Auth from '../../common/auth.js';
@@ -74,7 +74,10 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             await control().requireManager(user);
             checkKey(req.params.key);
 
-            await config.pg.delete(TaklabHiddenAccount).where(eq(TaklabHiddenAccount.key, req.params.key));
+            // The browser compares keys case-insensitively (OTS account names are), so
+            // unhiding jan also removes a row stored as Jan.
+            await config.pg.delete(TaklabHiddenAccount)
+                .where(sql`lower(${TaklabHiddenAccount.key}) = lower(${req.params.key})`);
             res.json({ status: 200, message: 'Konto odkryte' });
         } catch (err) {
             Err.respond(err, res);

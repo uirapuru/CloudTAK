@@ -135,6 +135,17 @@ describe('AtlasDatabase hidden accounts', () => {
         expect(updatedIds(diff)).not.toContain(COT.vectorId('U1'));
     });
 
+    it('isAccountHidden ignores case like the contact lists (keys come lowercased)', async () => {
+        await db.contact.put({ uid: 'U7', notes: 'Jan', callsign: 'U7' } as never);
+        keys = new Set(['jan']);
+        const store = setup();
+        await store.refreshHiddenAccounts();
+
+        expect(store.isAccountHidden('U7')).toBe(true);
+        expect(store.isAccountHidden('ANDROID-CloudTAK-JAN')).toBe(true);
+        expect(store.isAccountHidden('ANDROID-CloudTAK-janek')).toBe(false);
+    });
+
     it('hidden by uid without a contact entry', async () => {
         keys = new Set(['ANDROID-CloudTAK-bot2', 'bot3']);
         const store = setup();

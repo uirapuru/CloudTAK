@@ -82,4 +82,18 @@ test('system_admin is not asked about in OTS', async () => {
     assert.equal(asked.includes('admin@example.com'), false);
 });
 
+test('user list and card never carry auth (certificate and key)', async () => {
+    for (const who of ['ra', 'admin']) {
+        const list = await call('GET', '/api/user', who);
+        assert.equal(list.status, 200);
+        assert.ok(list.body.items.length > 0);
+        for (const item of list.body.items) assert.equal('auth' in item, false, `${who}: list item has auth`);
+        const card = await call('GET', '/api/user/plain@example.com', who);
+        assert.equal(card.status, 200);
+        assert.equal('auth' in card.body, false, `${who}: card has auth`);
+    }
+    const patched = await call('PATCH', '/api/user/plain@example.com', 'admin', { tak_remarks: 'x' });
+    assert.equal('auth' in patched.body, false, 'PATCH response has auth');
+});
+
 flight.landing();
