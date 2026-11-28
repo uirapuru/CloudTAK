@@ -244,7 +244,10 @@ export default class AtlasSync {
                 await this.atlas.db.loadArchive();
             }],
             [SyncDataType.Iconset, () => this.syncIcons()],
-            [SyncDataType.Contact, () => ContactManager.sync()],
+            [SyncDataType.Contact, async () => {
+                await ContactManager.sync();
+                await this.atlas.db.refreshHiddenAccounts();
+            }],
             [SyncDataType.Group, () => GroupManager.sync()],
             [SyncDataType.Chatroom, () => Chatroom.sync()],
             [SyncDataType.MissionTemplate, () => MissionTemplate.sync()],
@@ -381,6 +384,7 @@ export default class AtlasSync {
             await this.syncIcons();
         } else if (event.type === SyncDataType.Contact) {
             await ContactManager.sync();
+            await this.atlas.db.refreshHiddenAccounts();
         } else if (event.type === SyncDataType.Group) {
             await GroupManager.sync();
         } else if (event.type === SyncDataType.Chatroom) {

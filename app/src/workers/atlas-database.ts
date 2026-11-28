@@ -15,6 +15,7 @@ import { coordEach } from '@turf/meta'
 import COT, { OriginMode } from '../base/cot.ts';
 import FeatureOutbox, { OutboxState, isPendingFeature } from '../base/feature-outbox.ts';
 import ContactManager from '../base/contact.ts';
+import HiddenAccounts, { isHiddenContact, hiddenUids } from '../base/hidden-accounts.ts';
 import TAKNotification, { NotificationType } from '../base/notification.ts';
 import { WorkerMessageType } from '../utils/events.ts';
 import { entityLink, entityLabel } from '../utils/core-entity.ts';
@@ -118,6 +119,10 @@ export default class AtlasDatabase {
 
     breadcrumb: AtlasBreadcrumb & Comlink.ProxyMarked;
 
+    // taklab: ukryte konta (prezentacja) - klucze i uid kontaktów z ostatniego odświeżenia
+    hiddenKeys: Set<string>;
+    hiddenContactUids: Set<string>;
+
     constructor(atlas: Atlas) {
         this.atlas = atlas;
 
@@ -135,6 +140,9 @@ export default class AtlasDatabase {
         this.pendingMoved = new Set();
         this.missionWrites = new Map();
         this.missionRemoves = new Map();
+
+        this.hiddenKeys = new Set();
+        this.hiddenContactUids = new Set();
 
         this.breadcrumb = Comlink.proxy(new AtlasBreadcrumb(this));
 
@@ -173,8 +181,47 @@ export default class AtlasDatabase {
         this.pendingUnhide.add(id);
     }
 
+    /**
+     * Is the CoT the SA marker of an account hidden by role_admin - matched by
+     * a known contact or straight from the uid (ANDROID-CloudTAK-<account>)
+     */
+    isAccountHidden(id: string): boolean {
+        if (this.hiddenKeys.size === 0) return false;
+        return this.hiddenContactUids.has(id) || isHiddenContact(this.hiddenKeys, { uid: id });
+    }
+
+    /**
+     * Reload hidden account keys and queue markers whose visibility changed
+     * so the next diff() takes them off or puts them back on the map
+     */
+    async refreshHiddenAccounts(opts: { refresh?: boolean } = {}): Promise<void> {
+        const keys = await HiddenAccounts.keys({ refresh: opts.refresh ?? true });
+        const contacts = await db.contact.toArray();
+
+        const before = new Set<string>();
+        for (const id of this.cots.keys()) {
+            if (this.isAccountHidden(id)) before.add(id);
+        }
+
+        this.hiddenKeys = keys;
+        this.hiddenContactUids = hiddenUids(keys, contacts);
+
+        for (const id of this.cots.keys()) {
+            const hidden = this.isAccountHidden(id);
+            if (hidden && !before.has(id)) {
+                this.pendingUnhide.delete(id);
+                this.pendingHidden.add(id);
+            } else if (!hidden && before.has(id)) {
+                this.pendingHidden.delete(id);
+                this.pendingUnhide.add(id);
+            }
+        }
+    }
+
     async init(): Promise<void> {
         COT.selfUid = this.atlas.profile.uid();
+
+        this.refreshHiddenAccounts().catch(console.error);
 
         this.hydrating = this.hydrate().catch((err) => {
             console.error('Failed to hydrate features from local database:', err);
@@ -293,7 +340,7 @@ export default class AtlasDatabase {
                 diff.remove.push(cot.vectorId())
                 this.removeDerived(cot.id, diff);
                 staleDelete.add(cot.id);
-            } else if (!cot.properties.archived) {
+            } else if (!cot.properties.archived && !this.isAccountHidden(cot.id)) {
                 if (now < stale && (cot.properties['icon-opacity'] !== 1 || cot.properties['marker-opacity'] !== 1)) {
                     cot.properties['icon-opacity'] = 1;
                     cot.properties['marker-opacity'] = 1;
@@ -330,7 +377,7 @@ export default class AtlasDatabase {
 
         for (const id of this.pendingUnhide.values()) {
             const cot = this.cots.get(id);
-            if (!cot || cot.is_self) continue;
+            if (!cot || cot.is_self || this.isAccountHidden(id)) continue;
 
             const render = this.rendered(cot, now);
             diff.add.push(render);
@@ -340,7 +387,7 @@ export default class AtlasDatabase {
         this.pendingUnhide.clear();
 
         for (const cot of this.pendingCreate.values()) {
-            if (cot.is_self || staleDelete.has(cot.id) || this.pendingDelete.has(cot.id)) continue;
+            if (cot.is_self || staleDelete.has(cot.id) || this.pendingDelete.has(cot.id) || this.isAccountHidden(cot.id)) continue;
             const render = this.rendered(cot, now);
             diff.add.push(render);
             this.renderDerived(cot, diff);
@@ -349,7 +396,7 @@ export default class AtlasDatabase {
         this.pendingCreate.clear();
 
         for (const cot of this.pendingUpdate.values()) {
-            if (cot.is_self || staleDelete.has(cot.id) || this.pendingDelete.has(cot.id)) continue;
+            if (cot.is_self || staleDelete.has(cot.id) || this.pendingDelete.has(cot.id) || this.isAccountHidden(cot.id)) continue;
 
             const render = this.rendered(cot, now);
 
@@ -491,7 +538,7 @@ export default class AtlasDatabase {
         for (const cot of this.cots.values()) {
             // The user's own position is drawn by the GeolocateControl puck
             // rather than as a CoT marker on the map.
-            if (cot.is_self || deleted.has(cot.id) || hidden.has(cot.id)) continue;
+            if (cot.is_self || deleted.has(cot.id) || hidden.has(cot.id) || this.isAccountHidden(cot.id)) continue;
 
             const stale = new Date(cot.properties.stale).getTime();
 
@@ -1626,7 +1673,7 @@ export default class AtlasDatabase {
 
                     await ContactManager.put(contact);
 
-                    if (this.atlas.profile.uid() !== exists.id) {
+                    if (this.atlas.profile.uid() !== exists.id && !this.isAccountHidden(exists.id)) {
                         await TAKNotification.create(
                             NotificationType.Contact,
                             'Online Contact',
