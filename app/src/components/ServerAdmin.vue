@@ -11,11 +11,11 @@
                     <div class='col-lg-12'>
                         <div class='card'>
                             <TablerLoading
-                                v-if='isAdmin === undefined'
+                                v-if='access === undefined'
                                 desc='Loading Profile'
                             />
                             <TablerAlert
-                                v-else-if='!isAdmin'
+                                v-else-if='access === "none"'
                                 :err='new Error("Insufficient Access")'
                             />
                             <div
@@ -35,13 +35,13 @@
                                 >
                                     <div class='card-body admin-sidebar-panel'>
                                         <template
-                                            v-for='section in sections'
+                                            v-for='section in visibleSections'
                                             :key='section.title'
                                         >
                                             <h4
                                                 :class='{
                                                     "text-center": collapsed,
-                                                    "py-2 my-0": section !== sections[0]
+                                                    "py-2 my-0": section !== visibleSections[0]
                                                 }'
                                                 class='subheader user-select-none'
                                             >
@@ -85,7 +85,7 @@
                                     }'
                                 >
                                     <Suspense>
-                                        <router-view />
+                                        <router-view v-if='routeAllowed(access, String(route.name))' />
 
                                         <template #fallback>
                                             <TablerLoading />
@@ -108,7 +108,9 @@ import { onMounted, ref, computed } from 'vue';
 import type { Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { Profile } from '../types.ts';
-import { server } from '../std.ts';
+import { server, std } from '../std.ts';
+import { adminAccess, routeAllowed, sectionsFor } from './Admin/admin-access.ts';
+import type { AdminAccess } from './Admin/admin-access.ts';
 import PageFooter from './PageFooter.vue';
 import NavHeader from './util/NavHeader.vue';
 import {
@@ -136,7 +138,7 @@ import {
 
 const route = useRoute();
 const router = useRouter();
-const isAdmin = ref<boolean | undefined>(undefined)
+const access = ref<AdminAccess | undefined>(undefined)
 const hovered = ref(false);
 
 type MenuItem = { label: string; to: string; match: string; icon: Component };
@@ -180,6 +182,8 @@ const sections: MenuSection[] = [{
     ]
 }];
 
+const visibleSections = computed(() => sectionsFor(access.value ?? 'none', sections));
+
 const isActive = (item: MenuItem) => String(route.name).startsWith(item.match);
 
 const nest = computed(() => {
@@ -195,7 +199,17 @@ const collapsed = computed(() => nest.value && !hovered.value);
 onMounted(async () => {
     const res = await server.GET('/api/profile');
     if (res.error) throw new Error(res.error.message);
-    isAdmin.value = (res.data as Profile).system_admin;
+    const profile = res.data as Profile;
+
+    try {
+        access.value = adminAccess(await std('/api/ots/permissions/access') as { system_admin?: unknown; manage?: unknown });
+    } catch {
+        access.value = adminAccess({ system_admin: profile.system_admin });
+    }
+
+    if (access.value === 'roles' && !routeAllowed('roles', String(route.name))) {
+        await router.replace('/admin/user');
+    }
 });
 </script>
 

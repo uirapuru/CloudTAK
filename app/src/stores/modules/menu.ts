@@ -50,6 +50,8 @@ export type MenuItemConfig = {
     badge?: string;
     visibility?: string;
     requiresSystemAdmin?: boolean;
+    /** taklab: system admin or role_admin (Admin → Users) */
+    requiresAdminAccess?: boolean;
     /** taklab: only accounts allowed to see the voice log history (VOICE_HISTORY_USERS). */
     requiresVoiceHistory?: boolean;
     /** taklab: only OTS administrators (OTS account list with QR codes). */
@@ -82,6 +84,7 @@ export default class MenuManager {
     canSeeVoiceHistory: Ref<boolean>;
     canSeeOtsAccounts: Ref<boolean>;
     canSeeJournal: Ref<boolean>;
+    canSeeAdmin: Ref<boolean>;
     canSeeReport: Ref<boolean>;
     canSeeAiChat: Ref<boolean>;
     canSeeVideoAnalysis: Ref<boolean>;
@@ -100,6 +103,7 @@ export default class MenuManager {
         this.canSeeVoiceHistory = ref(false);
         this.canSeeOtsAccounts = ref(false);
         this.canSeeJournal = ref(false);
+        this.canSeeAdmin = ref(false);
         this.canSeeReport = ref(false);
         this.canSeeAiChat = ref(false);
         this.canSeeVideoAnalysis = ref(false);
@@ -138,6 +142,13 @@ export default class MenuManager {
             this.canSeeJournal.value = (access as { admin?: unknown }).admin === true;
         }).catch(() => {
             this.canSeeJournal.value = false;
+        });
+
+        // taklab: "Admin" for role_admin (manage: true), limited to Users by the Admin screen.
+        std('/api/ots/permissions/access').then((access) => {
+            this.canSeeAdmin.value = (access as { manage?: unknown }).manage === true;
+        }).catch(() => {
+            this.canSeeAdmin.value = false;
         });
 
         // taklab: "Raport misji" for every account when the environment has the report service.
@@ -398,7 +409,7 @@ export default class MenuManager {
                 description: 'Manage CloudTAK administration and server settings.',
                 icon: IconServerCog,
                 badge: 'A',
-                requiresSystemAdmin: true,
+                requiresAdminAccess: true,
             },
             {
                 key: 'history',
@@ -426,6 +437,7 @@ export default class MenuManager {
             let combined = [...this.baseMenuItems, ...this.pluginMenuItems.value].filter((item) => {
                 if (item.routeExternal && native) return false;
                 if (item.requiresSystemAdmin && !this.isSystemAdmin.value) return false;
+                if (item.requiresAdminAccess && !(this.isSystemAdmin.value || this.canSeeAdmin.value)) return false;
                 if (item.requiresVoiceHistory && !this.canSeeVoiceHistory.value) return false;
                 if (item.requiresOtsAdmin && !this.canSeeOtsAccounts.value) return false;
                 if (item.requiresJournal && !this.canSeeJournal.value) return false;
