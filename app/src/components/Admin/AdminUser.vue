@@ -33,7 +33,7 @@
 
             <div class='ms-auto btn-list'>
                 <TablerIconButton
-                    v-if='!edit && !error'
+                    v-if='systemAdmin && !edit && !error'
                     title='Edit User'
                     @click='edit = true'
                 >
@@ -284,22 +284,27 @@
                     </div>
                 </div>
 
-                <AdminUserChannels :username='String(route.params.user)' />
+                <AdminUserPermissions :username='String(route.params.user)' />
 
-                <AdminUserSession :username='String(route.params.user)' />
+                <template v-if='systemAdmin'>
+                    <AdminUserChannels :username='String(route.params.user)' />
+
+                    <AdminUserSession :username='String(route.params.user)' />
+                </template>
             </template>
         </div>
     </div>
 </template>
 
 <script setup lang='ts'>
-import { server } from '../../std.ts';
+import { server, std } from '../../std.ts';
 import type { User } from '../../types.ts';
 import CopyField from '../CloudTAK/util/CopyField.vue';
 import StatusDot from '../util/StatusDot.vue';
 import CertificateBadge from '../util/CertificateBadge.vue';
 import CertificateChannelsBadge from '../util/CertificateChannelsBadge.vue';
 import CertificateInfo from '../util/CertificateInfo.vue';
+import AdminUserPermissions from './AdminUserPermissions.vue';
 import AdminUserChannels from './AdminUserChannels.vue';
 import AdminUserSession from './AdminUserSession.vue';
 import {
@@ -335,6 +340,15 @@ async function fetchUser(): Promise<User> {
     if (!res.data) throw new Error('User not found');
 
     return res.data;
+}
+
+// A role_admin sees the card read-only except for permissions and the hide toggle
+const systemAdmin = ref(false);
+try {
+    const access = await std('/api/ots/permissions/access') as { system_admin?: unknown };
+    systemAdmin.value = access.system_admin === true;
+} catch (err) {
+    console.error('Failed to load permission access', err);
 }
 
 const opened = ref<Set<string>>(new Set());

@@ -236,5 +236,10 @@
         "contact": "Za dane w środowisku odpowiada osoba lub firma, która zamówiła ten serwer. Pytania o dziennik kieruj do niej.",
         "confirm": "Rozumiem",
         "saveFailed": "Nie udało się zapisać potwierdzenia. Komunikat pokaże się przy następnym logowaniu."
+    },
+    "permissions": {
+        "title": "Uprawnienia",
+        "hide": "Ukryj na mapie i w czacie",
+        "hideHint": "Konto działa normalnie; CloudTAK nie pokazuje go na mapie, w kontaktach ani przy wyborze adresata. Telefony z ATAK widzą je dalej."
     }
 }

@@ -236,5 +236,10 @@
         "contact": "The person or company that ordered this server is responsible for the data in it. Send questions about the journal to them.",
         "confirm": "I understand",
         "saveFailed": "Your confirmation could not be saved. The notice will show again at the next login."
+    },
+    "permissions": {
+        "title": "Permissions",
+        "hide": "Hide on the map and in chat",
+        "hideHint": "The account works normally; CloudTAK does not show it on the map, in contacts or in the recipient picker. ATAK phones still see it."
     }
 }
