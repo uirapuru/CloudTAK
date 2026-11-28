@@ -23,8 +23,8 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/ots/permissions/access', {
         name: 'OTS Permissions Access',
         group: 'OtsPermissions',
-        description: 'Whether the caller may manage account permissions; always 200',
-        res: Type.Object({ system_admin: Type.Boolean(), manage: Type.Boolean() }),
+        description: 'Whether the caller may manage account permissions, and the caller own OTS permissions; always 200',
+        res: Type.Object({ system_admin: Type.Boolean(), manage: Type.Boolean(), permissions: Type.Array(Type.String()) }),
     }, async (req, res) => {
         try {
             const user = await Auth.as_user(config, req);

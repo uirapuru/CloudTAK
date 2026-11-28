@@ -79,11 +79,23 @@ test('adminRequest sends the admin session token', async () => {
     assert.equal(none.calls.length, 0);
 });
 
-test('system_admin manages without asking OTS', async () => {
+test('system_admin manages even when OTS fails', async () => {
     const ots = fakeOts({});
+    const { accounts, perms } = make(ots);
+    accounts.fetch = (async () => json({}, 500)) as typeof fetch;
+    assert.deepEqual(await perms.access(caller('x', true)), { system_admin: true, manage: true, permissions: [] });
+});
+
+test('access lists camera_control and administrator', async () => {
+    const ots = fakeOts({ adm: ['user', 'administrator', 'camera_control'] });
     const { perms } = make(ots);
-    assert.deepEqual(await perms.access(caller('x', true)), { system_admin: true, manage: true });
-    assert.equal(ots.counts['GET /api/taklab/permissions/users/x'], undefined);
+    assert.deepEqual((await perms.access(caller('adm'))).permissions, ['administrator', 'camera_control']);
+});
+
+test('access of an inactive account has no permissions', async () => {
+    const ots = fakeOts({ ra: ['user', 'role_admin', 'camera_control'] }, { inactive: ['ra'] });
+    const { perms } = make(ots);
+    assert.deepEqual(await perms.access(caller('ra')), { system_admin: false, manage: false, permissions: [] });
 });
 
 test('role_admin and administrator manage, plain user does not', async () => {

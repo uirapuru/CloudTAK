@@ -21,6 +21,11 @@ export type AccountPermissions = {
 
 export type PermissionAccess = { system_admin: boolean; manage: boolean };
 
+/** Access plus the caller's own active OTS permissions (`administrator` included). */
+export type CallerAccess = PermissionAccess & { permissions: string[] };
+
+const PERMISSION_NAME = /^[a-z_]{1,64}$/;
+
 function strings(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
@@ -63,14 +68,21 @@ export class OtsPermissionsControl {
         return account.active && (account.administrator || MANAGER_ROLES.some(r => account.roles.includes(r)));
     }
 
-    /** Never throws: an OTS error leaves only the CloudTAK system_admin with access. */
-    async access(caller: Caller): Promise<PermissionAccess> {
+    /** Never throws: an OTS error leaves only the CloudTAK system_admin with access, and no permissions. */
+    async access(caller: Caller): Promise<CallerAccess> {
         const system_admin = caller.is_admin();
-        if (system_admin) return { system_admin, manage: true };
         try {
-            return { system_admin, manage: OtsPermissionsControl.manages(await this.account(caller.email)) };
+            const account = await this.account(caller.email);
+            if (!account.active) return { system_admin, manage: system_admin, permissions: [] };
+            const names = new Set(account.permissions);
+            if (account.administrator) names.add('administrator');
+            return {
+                system_admin,
+                manage: system_admin || OtsPermissionsControl.manages(account),
+                permissions: [...names].filter(n => PERMISSION_NAME.test(n)).sort(),
+            };
         } catch {
-            return { system_admin, manage: false };
+            return { system_admin, manage: system_admin, permissions: [] };
         }
     }
 

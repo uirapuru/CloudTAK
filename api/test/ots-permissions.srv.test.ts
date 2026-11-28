@@ -63,9 +63,9 @@ const get = (path: string, who: string) =>
     flight.fetch(path, { method: 'GET', auth: { bearer: flight.token[who] } }, false);
 
 test('GET access: admin, role_admin, plain', async () => {
-    assert.deepEqual((await get('/api/ots/permissions/access', 'admin')).body, { system_admin: true, manage: true });
-    assert.deepEqual((await get('/api/ots/permissions/access', 'ra')).body, { system_admin: false, manage: true });
-    assert.deepEqual((await get('/api/ots/permissions/access', 'plain')).body, { system_admin: false, manage: false });
+    assert.deepEqual((await get('/api/ots/permissions/access', 'admin')).body, { system_admin: true, manage: true, permissions: [] });
+    assert.deepEqual((await get('/api/ots/permissions/access', 'ra')).body, { system_admin: false, manage: true, permissions: ['role_admin'] });
+    assert.deepEqual((await get('/api/ots/permissions/access', 'plain')).body, { system_admin: false, manage: false, permissions: [] });
 });
 
 test('GET roles: plain user 403, role_admin 200 with 10 items', async () => {
