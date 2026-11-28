@@ -262,6 +262,14 @@ export default class ProfileOverlayControl {
         if (input.active === false && overlay.active) await this.sharedMissionOptOut(username, overlay, true);
         if (input.active === true) await this.sharedMissionOptOut(username, overlay, false);
 
+        // taklab: a basemap switched to another source keeps no layers of the previous one.
+        // Raster basemaps carry no styles, so switching from a vector style (TakLab Topo)
+        // used to leave its layers on top of the raster source and the map stayed blank.
+        const switchedSource = overlay.mode === 'basemap'
+            && ((input.url !== undefined && input.url !== overlay.url)
+                || (input.mode_id !== undefined && input.mode_id !== overlay.mode_id));
+        if (switchedSource && !input.styles) input.styles = [];
+
         return await this.config.models.ProfileOverlay.commit(id, {
             ...input,
             styles: input.styles ? ProfileOverlayControl.normalizeStyles(id, input.styles) : undefined,
