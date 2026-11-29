@@ -19,7 +19,7 @@ export const TAKLAB_MAP_STALE_MS = 5 * 60 * 1000;
 
 // xml-js only escapes double quotes in attribute values, so UIDs with XML
 // markup or characters outside XML 1.0 (U+FFFE, U+FFFF, lone surrogates) are refused
-const UNSAFE_UID = /["'<>&\p{Cc}\uFFFE\uFFFF]|\p{Cs}/u;
+export const UNSAFE_UID = /["'<>&\p{Cc}\uFFFE\uFFFF]|\p{Cs}/u;
 
 // Characters written as \u escapes in the JSON text node: XML markup and the
 // characters outside XML 1.0 that JSON.stringify leaves as they are (C0 controls
