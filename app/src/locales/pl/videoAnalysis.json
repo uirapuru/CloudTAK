@@ -76,5 +76,31 @@
         "motion_alert": "Ruch w strefie",
         "count_alert": "Próg licznika"
     },
-    "openFrame": "Otwórz całą klatkę"
+    "openFrame": "Otwórz całą klatkę",
+    "source": "Źródło",
+    "template": "Co szukać",
+    "alreadyRunning": "Ta transmisja jest już analizowana.",
+    "openRunning": "Otwórz trwającą analizę",
+    "removeWord": "Usuń „{word}”",
+    "wordsPlaceholder": "Wpisz słowo i naciśnij Enter",
+    "wordsHint": "Najwyżej {max} słów, każde do 40 znaków.",
+    "moreSettings": "Więcej ustawień",
+    "draw": {
+        "line": "Kliknij dwa punkty linii na klatce.",
+        "zone": "Klikaj kolejne punkty strefy. Zamknij ją, klikając pierwszy. Bez strefy liczy się cały kadr.",
+        "clear": "Wyczyść",
+        "grabbing": "Pobieram klatkę…",
+        "noFrame": "Nie udało się pobrać klatki. Rysuj na pustym polu.",
+        "newFrame": "Nowa klatka"
+    },
+    "param": {
+        "objects": "Szukane przedmioty",
+        "object_conf": "Próg pewności przedmiotów (0–1)",
+        "line": "Linia liczenia",
+        "classes": "Kogo liczyć",
+        "alert_threshold": "Alarm po tylu przejściach (0 to bez alarmu)",
+        "zone": "Strefa ruchu",
+        "sensitivity": "Czułość ruchu (0–1)",
+        "alert": "Alarm przy ruchu"
+    }
 }

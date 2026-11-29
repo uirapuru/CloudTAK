@@ -8,6 +8,7 @@
 
 import { WorkerMessageType } from '../utils/events.ts';
 import type { WorkerMessage } from '../utils/events.ts';
+import { ANALYSIS_PATH, ANALYSIS_WINDOW, analysisPath } from '../base/video-analysis.ts';
 
 export const VIDEO_WALL_PATH = '/video';
 export const VIDEO_WALL_WINDOW = 'cloudtak-video-wall';
@@ -69,4 +70,22 @@ export function registerVideoWall(onRefresh: () => void): () => void {
     };
 
     return () => channel.close();
+}
+
+/**
+ * taklab: open one analysis in the analysis tab ("cloudtak-analysis"), reusing
+ * that tab when it is already open instead of adding a new one.
+ */
+export function openAnalysis(id: number): void {
+    window.open(analysisPath(id), ANALYSIS_WINDOW);
+}
+
+/** taklab: open the new-analysis wizard in the analysis tab with the source (and template) chosen. */
+export function openNewAnalysis(query: { path?: string; recording_id?: string; template?: string }): void {
+    const params = new URLSearchParams();
+    for (const key of ['path', 'recording_id', 'template'] as const) {
+        const value = query[key];
+        if (value) params.set(key, value);
+    }
+    window.open(`${ANALYSIS_PATH}/new?${params.toString()}`, ANALYSIS_WINDOW);
 }

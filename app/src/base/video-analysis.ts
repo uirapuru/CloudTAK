@@ -54,9 +54,36 @@ export type AnalysisFace = {
     moments: FaceMoment[];
 };
 
-export type AnalysisChoice =
+export type AnalysisChoice = (
     | { source: 'live'; path: string }
-    | { source: 'recording'; recording_id: string };
+    | { source: 'recording'; recording_id: string }
+) & { template?: string; params?: Record<string, unknown> };
+
+export type ParamType = 'line' | 'zone' | 'words' | 'number' | 'classes' | 'bool';
+
+/** One parameter of a template as the vision service describes it. */
+export type TemplateParam = {
+    type: ParamType;
+    default: unknown;
+    min?: number;
+    max?: number;
+    integer?: boolean;
+    required?: boolean;
+};
+
+/** What an analysis looks for, with the parameters it takes (GET /vision/templates). */
+export type AnalysisTemplate = {
+    key: string;
+    label: string;
+    hint: string;
+    label_en: string;
+    hint_en: string;
+    params: Record<string, TemplateParam>;
+};
+
+/** Longest word and most words of a "words" parameter (vision templates.py). */
+export const MAX_WORDS = 10;
+export const MAX_WORD_LEN = 40;
 
 /** How often an open analysis and the list with a running analysis refresh. */
 export const POLL_MS = 4000;
@@ -125,6 +152,47 @@ export async function getSources(): Promise<{ live: LiveSource[]; recordings: Re
         live: Array.isArray(body.live) ? body.live : [],
         recordings: Array.isArray(body.recordings) ? body.recordings : [],
     };
+}
+
+export async function getTemplates(): Promise<AnalysisTemplate[]> {
+    const body = await std('/api/vision/templates') as { templates?: AnalysisTemplate[] };
+    return Array.isArray(body.templates) ? body.templates : [];
+}
+
+/** Template name and hint in the language of the screen. */
+export function templateText(tpl: AnalysisTemplate, locale: string): { label: string; hint: string } {
+    return locale === 'pl'
+        ? { label: tpl.label, hint: tpl.hint }
+        : { label: tpl.label_en || tpl.label, hint: tpl.hint_en || tpl.hint };
+}
+
+/** A template that cannot start without something drawn on the frame (the counting line). */
+export function needsDrawing(tpl: AnalysisTemplate): boolean {
+    return Object.values(tpl.params).some((p) => p.type === 'line' && p.required);
+}
+
+/** The service refused because a live analysis already runs on that stream. */
+export function isConflict(err: unknown): boolean {
+    return (err as { body?: { status?: unknown } } | null)?.body?.status === 409;
+}
+
+/**
+ * Still frame of a playing video as a JPEG data URL, or null when there is no
+ * picture yet or the canvas is tainted (a stream from another origin).
+ */
+export function grabFrame(video: HTMLVideoElement): string | null {
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/jpeg', 0.85);
+    } catch {
+        return null;
+    }
 }
 
 export async function startAnalysis(choice: AnalysisChoice): Promise<Analysis> {

@@ -10,7 +10,7 @@
 <script setup lang='ts'>
 /**
  * taklab: right side of /analysis with nothing open yet ("pick an analysis"), and the
- * stub of a screen still being built (the wizard and the watchlist, route meta "soon").
+ * stub of a screen still being built (the watchlist, route meta "soon").
  */
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';

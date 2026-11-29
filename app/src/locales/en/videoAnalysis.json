@@ -76,5 +76,31 @@
         "motion_alert": "Motion in the zone",
         "count_alert": "Counter threshold"
     },
-    "openFrame": "Open the whole frame"
+    "openFrame": "Open the whole frame",
+    "source": "Source",
+    "template": "What to look for",
+    "alreadyRunning": "This stream is already being analysed.",
+    "openRunning": "Open the running analysis",
+    "removeWord": "Remove “{word}”",
+    "wordsPlaceholder": "Type a word and press Enter",
+    "wordsHint": "At most {max} words, each up to 40 characters.",
+    "moreSettings": "More settings",
+    "draw": {
+        "line": "Click the two ends of the line on the frame.",
+        "zone": "Click the corners of the zone. Close it by clicking the first one. With no zone the whole frame counts.",
+        "clear": "Clear",
+        "grabbing": "Getting a frame…",
+        "noFrame": "Could not get a frame. Draw on the empty box.",
+        "newFrame": "New frame"
+    },
+    "param": {
+        "objects": "Objects to look for",
+        "object_conf": "Object confidence threshold (0–1)",
+        "line": "Counting line",
+        "classes": "Who to count",
+        "alert_threshold": "Alert after this many crossings (0 means no alert)",
+        "zone": "Motion zone",
+        "sensitivity": "Motion sensitivity (0–1)",
+        "alert": "Alert on motion"
+    }
 }
