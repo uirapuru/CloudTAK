@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from '../types.ts';
-import COT, { OriginMode, renderedIcon } from './cot.ts';
+import COT, { OriginMode, dropAbsentProperties, renderedIcon } from './cot.ts';
 
 const SIDC_A = '13061500000000000000';
 const SIDC_B = '13031000001101000000';
@@ -131,5 +131,53 @@ describe('COT.update sensor changes', () => {
         expect(changed).toBe(true);
         expect(c.properties.sensor).toBeUndefined();
         expect(c.as_derived()).toEqual([]);
+    });
+});
+
+describe('COT.update video and metadata removal', () => {
+    const video = { url: 'rtsp://h:8554/operator' };
+    const metadata = { taklab_video: { path: 'operator' } };
+    const offAir = { taklab_camera: { control: false, remote: true, streaming: false } };
+
+    it('drops the video of a camera that stops streaming', async () => {
+        const c = cot({ video, metadata });
+        await c.update({ properties: full(c, {}) });
+
+        const properties = full(c, { metadata: offAir });
+        delete properties.video;
+        await c.update({ properties });
+
+        expect(c.properties.video).toBeUndefined();
+        expect(c.properties.metadata).toEqual(offAir);
+    });
+
+    it('drops metadata when an update omits it', async () => {
+        const c = cot({ metadata });
+        await c.update({ properties: full(c, {}) });
+
+        const properties = full(c, {});
+        delete properties.metadata;
+        await c.update({ properties });
+
+        expect(c.properties.metadata).toBeUndefined();
+    });
+
+    it('keeps video and metadata an update carries', async () => {
+        const c = cot({ video, metadata });
+        await c.update({ properties: full(c, { remarks: 'x' }) });
+
+        expect(c.properties.video).toEqual(video);
+        expect(c.properties.metadata).toEqual(metadata);
+    });
+});
+
+describe('dropAbsentProperties', () => {
+    it('removes sensor, video and metadata absent from the stored feature, nothing else', () => {
+        const target = {
+            id: 'a', type: 'a-f-G', callsign: 'A',
+            sensor: { azimuth: 1 }, video: { url: 'rtsp://h/x' }, metadata: { taklab_video: { path: 'x' } }, remarks: 'r'
+        } as unknown as Feature['properties'];
+        dropAbsentProperties(target, { id: 'a', type: 'a-f-G', callsign: 'A' } as Feature['properties']);
+        expect(target).toEqual({ id: 'a', type: 'a-f-G', callsign: 'A', remarks: 'r' });
     });
 });

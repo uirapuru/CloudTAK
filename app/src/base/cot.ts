@@ -155,6 +155,26 @@ function applyCOTMutations(
     return next;
 }
 
+/**
+ * Keys that Object.assign cannot remove: updates always carry the full
+ * property set, so a key absent from it was dropped by the sender.
+ * - sensor: the cone is derived at render time from it
+ * - video: a TakLab camera that stops streaming comes back without <__video>,
+ *   the old URL would leave a player on a dead stream
+ * - metadata: server-side copies of custom elements (taklab_video,
+ *   taklab_camera) - a stale taklab_video keeps the marker paired with a stream
+ */
+export const DROPPED_WHEN_ABSENT = ['sensor', 'video', 'metadata'] as const;
+
+export function dropAbsentProperties(
+    target: Feature["properties"],
+    next: Partial<Feature["properties"]>,
+): void {
+    for (const key of DROPPED_WHEN_ABSENT) {
+        if (target[key] !== undefined && next[key] === undefined) delete target[key];
+    }
+}
+
 export default class COT {
     id: string;
 
@@ -226,6 +246,9 @@ export default class COT {
             this._liveQuerySubscription = liveQuery(() => db.feature.get(this.id)).subscribe((feat) => {
                 if (!feat) return;
                 this._path = feat.path;
+                // The stored feature is the full property set, see dropAbsentProperties
+                if (this._properties.icon && feat.properties.icon === undefined) delete this._properties.icon;
+                dropAbsentProperties(this._properties, feat.properties);
                 Object.assign(this._properties, feat.properties);
                 Object.assign(this._geometry, feat.geometry);
             });
@@ -341,9 +364,7 @@ export default class COT {
 
                     // The sensor cone is derived at render time from this block
                     const sensorBefore = this._properties.sensor;
-                    if (sensorBefore && update.properties.sensor === undefined) {
-                        delete this._properties.sensor;
-                    }
+                    dropAbsentProperties(this._properties, update.properties);
 
                     Object.assign(this._properties, update.properties);
 
