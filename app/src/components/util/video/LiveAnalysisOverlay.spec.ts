@@ -117,4 +117,18 @@ describe('LiveAnalysisOverlay: analyse with a template', () => {
         expect(wrapper.find('[data-testid="template-picker"]').exists()).toBe(false);
         wrapper.unmount();
     });
+
+    it('another stream closes the template choice', async () => {
+        respond();
+        const wrapper = await mountOverlay();
+        await wrapper.find('[data-testid="live-analysis-analyse"]').trigger('click');
+        await flushPromises();
+        expect(wrapper.find('[data-testid="template-picker"]').exists()).toBe(true);
+
+        await wrapper.setProps({ path: 'cam2' });
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="template-picker"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
 });

@@ -212,4 +212,49 @@ describe('AnalysisNew', () => {
 
         expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeDefined();
     });
+
+    it('a recording from the address that is not on the list is not swapped for another source', async () => {
+        respond();
+        const { wrapper } = await mountNew('?recording_id=rec-404');
+
+        expect(wrapper.find('[data-testid="analysis-source-missing"]').text())
+            .toBe('This recording is not on the list. It may still be processing.');
+        expect((wrapper.find('[data-testid="analysis-source"]').element as HTMLSelectElement).value).toBe('');
+        expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeDefined();
+
+        await wrapper.find('[data-testid="analysis-source"]').setValue('recording:rec-7');
+
+        expect(wrapper.find('[data-testid="analysis-source-missing"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeUndefined();
+    });
+
+    it('a stream from the address that is off air leaves the source unpicked', async () => {
+        respond();
+        const { wrapper } = await mountNew('?path=cam9');
+
+        expect(wrapper.find('[data-testid="analysis-source-missing"]').text()).toBe('This stream is not on air now.');
+        expect((wrapper.find('[data-testid="analysis-source"]').element as HTMLSelectElement).value).toBe('');
+        expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('changing the source clears the drawn line', async () => {
+        respond();
+        const { wrapper } = await mountNew('?path=cam1&template=count');
+        await drawLine(wrapper);
+        expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeUndefined();
+
+        await wrapper.find('[data-testid="analysis-source"]').setValue('recording:rec-7');
+        await flushPromises();
+
+        expect(wrapper.findAll('.frame-draw-point')).toHaveLength(0);
+        expect(wrapper.find('[data-testid="analysis-submit"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('number fields show their range', async () => {
+        respond();
+        const { wrapper } = await mountNew('?path=cam1&template=motion');
+
+        expect(wrapper.find('[data-testid="analysis-param-sensitivity"] [data-testid="analysis-range"]').text())
+            .toBe('from 0.001 to 0.5');
+    });
 });

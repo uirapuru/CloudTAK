@@ -33,6 +33,11 @@
                         class='form-select'
                         data-testid='analysis-source'
                     >
+                        <option
+                            value=''
+                            disabled
+                            v-text='t("videoAnalysis.pickSource")'
+                        />
                         <optgroup
                             v-if='sources.live.length'
                             :label='t("videoAnalysis.live")'
@@ -57,6 +62,13 @@
                             </option>
                         </optgroup>
                     </select>
+                    <div
+                        v-if='missing'
+                        class='alert alert-warning mt-2 mb-0'
+                        role='status'
+                        data-testid='analysis-source-missing'
+                        v-text='missing === "recording" ? t("videoAnalysis.missingRecording") : t("videoAnalysis.missingLive")'
+                    />
                 </div>
 
                 <div>
@@ -203,17 +215,27 @@
                         </div>
 
                         <!-- number within the template range -->
-                        <input
+                        <div
                             v-else-if='spec.type === "number"'
-                            :id='`analysis-param-input-${name}`'
-                            v-model.number='values[name]'
-                            type='number'
-                            class='form-control analysis-number'
-                            :class='{ "is-invalid": !numberOk(values[name], spec) }'
-                            :min='spec.min'
-                            :max='spec.max'
-                            :step='spec.integer ? 1 : "any"'
+                            class='d-flex align-items-center gap-2'
                         >
+                            <input
+                                :id='`analysis-param-input-${name}`'
+                                v-model.number='values[name]'
+                                type='number'
+                                class='form-control analysis-number'
+                                :class='{ "is-invalid": !numberOk(values[name], spec) }'
+                                :min='spec.min'
+                                :max='spec.max'
+                                :step='spec.integer ? 1 : "any"'
+                            >
+                            <span
+                                v-if='spec.min !== undefined && spec.max !== undefined'
+                                class='small text-muted'
+                                data-testid='analysis-range'
+                                v-text='t("videoAnalysis.range", { min: spec.min, max: spec.max })'
+                            />
+                        </div>
                     </template>
                 </div>
 
@@ -307,6 +329,8 @@ const values = reactive<Record<string, unknown>>({});
 const wordDrafts = reactive<Record<string, string>>({});
 
 const root = ref<HTMLElement | null>(null);
+/** The source named in the address is not on the list (a recording still processing, a stream off air). */
+const missing = ref<'live' | 'recording' | null>(null);
 const frame = ref<string | null>(null);
 const grabbing = ref(false);
 const frameSourceUrl = ref<string | null>(null);
@@ -453,6 +477,13 @@ async function startGrab(): Promise<void> {
 }
 
 watch([sourceKey, drawsOnFrame], () => void startGrab());
+// a line or zone belongs to the frame of the old source
+watch(sourceKey, (key) => {
+    if (key) missing.value = null;
+    for (const [name, spec] of Object.entries(template.value?.params ?? {})) {
+        if (spec.type === 'line' || spec.type === 'zone') values[name] = [];
+    }
+});
 watch(templateKey, resetValues);
 
 // -- start ---------------------------------------------------------------------------------
@@ -499,9 +530,13 @@ onMounted(async () => {
 
         const path = firstQuery(route.query.path);
         const recording = firstQuery(route.query.recording_id);
-        if (path && srcs.live.some((s) => s.path === path)) sourceKey.value = `live:${path}`;
-        else if (recording && srcs.recordings.some((r) => r.id === recording)) sourceKey.value = `recording:${recording}`;
-        else if (srcs.live.length) sourceKey.value = `live:${srcs.live[0].path}`;
+        if (path) {
+            if (srcs.live.some((s) => s.path === path)) sourceKey.value = `live:${path}`;
+            else missing.value = 'live';
+        } else if (recording) {
+            if (srcs.recordings.some((r) => r.id === recording)) sourceKey.value = `recording:${recording}`;
+            else missing.value = 'recording';
+        } else if (srcs.live.length) sourceKey.value = `live:${srcs.live[0].path}`;
         else if (srcs.recordings.length) sourceKey.value = `recording:${srcs.recordings[0].id}`;
 
         const wanted = firstQuery(route.query.template);

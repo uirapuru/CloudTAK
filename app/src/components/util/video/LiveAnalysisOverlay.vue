@@ -415,7 +415,10 @@ onMounted(async () => {
     await attach();
 });
 
-watch(() => props.path, () => void attach());
+watch(() => props.path, () => {
+    picking.value = false;
+    void attach();
+});
 
 watch(() => props.video, (v, old) => {
     resize?.disconnect();

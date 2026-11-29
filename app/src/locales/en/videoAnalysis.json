@@ -102,5 +102,9 @@
         "zone": "Motion zone",
         "sensitivity": "Motion sensitivity (0–1)",
         "alert": "Alert on motion"
-    }
+    },
+    "pickSource": "Pick a source",
+    "missingRecording": "This recording is not on the list. It may still be processing.",
+    "missingLive": "This stream is not on air now.",
+    "range": "from {min} to {max}"
 }

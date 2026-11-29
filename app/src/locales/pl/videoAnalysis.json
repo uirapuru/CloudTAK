@@ -102,5 +102,9 @@
         "zone": "Strefa ruchu",
         "sensitivity": "Czułość ruchu (0–1)",
         "alert": "Alarm przy ruchu"
-    }
+    },
+    "pickSource": "Wybierz źródło",
+    "missingRecording": "Tego nagrania nie ma na liście — może jeszcze się przetwarza.",
+    "missingLive": "Ta transmisja teraz nie nadaje.",
+    "range": "od {min} do {max}"
 }
