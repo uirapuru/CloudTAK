@@ -9,6 +9,7 @@ import { withTimeout } from '../utils/async.ts';
 import Config from '../base/config.ts';
 import ServerManager from '../base/server.ts';
 import router from '../router.ts';
+import { isStandalonePage } from '../utils/standalone-pages.ts';
 import { isNativePlatform, isAndroidPlatform } from '../utils/capacitor.ts';
 import { unregisterPushToken } from '../base/push.ts';
 import { GeolocationPermission } from './device.ts';
@@ -189,8 +190,14 @@ export const useAppStore = defineStore('cloudtak-app', {
         // navigation lands, the router view mounts the map — and the Atlas
         // worker — without a session.
         async routeLogin(): Promise<void> {
-            const redirect = encodeURIComponent(window.location.pathname);
-            if (router.hasRoute('login')) {
+            const standalone = isStandalonePage(window.location.pathname);
+            const target = standalone
+                ? window.location.pathname + window.location.search
+                : window.location.pathname;
+            const redirect = encodeURIComponent(target);
+            // Osobna strona (np. /analysis) nie ma formularza logowania: router mapy
+            // zmieniłby tylko URL, więc potrzebna jest pełna nawigacja
+            if (!standalone && router.hasRoute('login')) {
                 await router.replace(`/login?redirect=${redirect}`);
             } else {
                 window.location.href = `/login?redirect=${redirect}`;
