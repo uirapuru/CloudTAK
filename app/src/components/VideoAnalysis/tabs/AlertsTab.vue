@@ -32,7 +32,7 @@
                         v-text='kindLabel(a.kind)'
                     />
                     <div class='small text-muted text-truncate'>
-                        {{ [a.label, formatAt(a.at, locale)].filter(Boolean).join(' · ') }}
+                        {{ [a.label, formatAlertAt(a.at, locale), a.from_recording ? t('videoAnalysis.fromRecording') : ''].filter(Boolean).join(' · ') }}
                     </div>
                 </div>
             </div>
@@ -52,7 +52,7 @@ import { TablerAlert, TablerLoading } from '@tak-ps/vue-tabler';
 import {
     type Analysis,
     type VisionAlert,
-    formatAt,
+    formatAlertAt,
     getAlerts,
     sightingSrc,
 } from '../../../base/video-analysis.ts';

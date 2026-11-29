@@ -26,6 +26,9 @@ function respond(a: Record<string, unknown>) {
     std.mockImplementation(async (url: string) => {
         const u = String(url);
         if (u === '/api/vision/analyses/5') return a;
+        if (u === '/api/vision/templates') {
+            return { templates: [{ key: 'count', label: 'Liczenie przechodniów', hint: '', label_en: 'People counting', hint_en: '', params: {} }] };
+        }
         if (u === '/api/vision/analyses/5/counts') {
             return { total: { person: { in: 4, out: 2 }, vehicle: { in: 0, out: 1 } }, series: [] };
         }
@@ -42,7 +45,7 @@ function respond(a: Record<string, unknown>) {
         }
         if (u === '/api/vision/watchlist') return { items: [{ id: 2, kind: 'plate', label: 'WA12345', person_id: null, plate: 'WA12345', word: null, enabled: true, created_by: 'a', created_at: '', photo: null, thumb_url: null }] };
         if (u === '/api/vision/alerts?analysis=5') {
-            return { alerts: [{ id: 4, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: 12, sighting_id: 99 }], last_id: 9 };
+            return { alerts: [{ id: 4, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: '2026-11-29T09:00:41Z', sighting_id: 99, from_recording: false }], last_id: 9 };
         }
         if (u === '/api/vision/alerts?after=9&analysis=5') return { alerts: [], last_id: 9 };
         throw new Error(`unexpected ${u}`);
@@ -79,6 +82,7 @@ describe('AnalysisView', () => {
         expect(wrapper.find('[data-testid="analysis-tab-faces"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="analysis-tab-alerts"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="analysis-tab-count"]').text()).toBe('Counter');
+        expect(wrapper.text()).toContain('#5 People counting'); // nazwa z katalogu w języku ekranu
 
         const counts = wrapper.find('[data-testid="analysis-counts"]');
         expect(counts.exists()).toBe(true);
@@ -147,6 +151,7 @@ describe('AnalysisView', () => {
         const calls = std.mock.calls.map((c) => c[0]).filter((u) => String(u).startsWith('/api/vision/alerts'));
         expect(calls).toEqual(['/api/vision/alerts?analysis=5']);
         expect(wrapper.find('[data-testid="analysis-alerts"]').text()).toContain('WA12345');
+        expect(wrapper.find('[data-testid="analysis-alerts"]').text()).toMatch(/\d{2}:\d{2}:41/); // czas ISO z usługi
 
         await vi.advanceTimersByTimeAsync(10_000);
         const later = std.mock.calls.map((c) => c[0]).filter((u) => String(u).startsWith('/api/vision/alerts'));

@@ -389,7 +389,10 @@ test('alerts: after goes to OTS as a number, items are normalised', async () => 
     const out = await control.alerts(AUTH, '4');
     assert.equal(out.last_id, 6);
     assert.equal(out.alerts.length, 2);
-    assert.deepEqual(out.alerts[1], { id: 6, kind: 'count_alert', label: null, analysis_id: null, stream: 'x', at: 1, sighting_id: null });
+    assert.deepEqual(out.alerts[1], {
+        id: 6, kind: 'count_alert', label: null, analysis_id: null, stream: 'x', at: '1970-01-01T00:00:01.000Z',
+        sighting_id: null, from_recording: false,
+    });
     await control.alerts(AUTH);
     assert.deepEqual(seen.map((s) => s.url), [
         'https://public-ots:8443/api/taklab/vision/alerts?after=4',
@@ -397,6 +400,19 @@ test('alerts: after goes to OTS as a number, items are normalised', async () => 
     ]);
     await assert.rejects(control.alerts(AUTH, '4&x=1'), (err: { status: number }) => err.status === 400);
     assert.deepEqual(normalizeAlerts({}), { alerts: [], last_id: 0 });
+});
+
+test('normalizeAlerts keeps the ISO time the service sends and the recording mark', () => {
+    // kształt z GET /v1/env/alerts usługi (przez OTS bez zmian)
+    const out = normalizeAlerts({ alerts: [
+        { id: 2, kind: 'motion_alert', label: 'Ruch w kadrze', analysis_id: 1, stream: 'obcy',
+            at: '2026-11-26T13:32:05Z', sighting_id: null, from_recording: true },
+        { id: 3, kind: 'motion_alert', label: null, analysis_id: 1, stream: 'obcy', at: 'jutro', sighting_id: null },
+    ], last_id: 3 });
+    assert.equal(out.alerts[0].at, '2026-11-26T13:32:05Z');
+    assert.equal(out.alerts[0].from_recording, true);
+    assert.equal(out.alerts[1].at, null);
+    assert.equal(out.alerts[1].from_recording, false);
 });
 
 test('normalizePlates moves the crop to the sightings route of CloudTAK and drops foreign addresses', () => {

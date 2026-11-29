@@ -179,6 +179,26 @@ export function templateText(tpl: AnalysisTemplate, locale: string): { label: st
         : { label: tpl.label_en || tpl.label, hint: tpl.hint_en || tpl.hint };
 }
 
+/**
+ * Template name of an analysis in the language of the screen: from the catalogue when it is
+ * loaded, otherwise the (Polish) label the service gives, otherwise the key.
+ */
+export function analysisTemplateLabel(
+    a: Pick<Analysis, 'template' | 'template_label'>, templates: AnalysisTemplate[], locale: string,
+): string {
+    const tpl = templates.find((x) => x.key === a.template);
+    return tpl ? templateText(tpl, locale).label : (a.template_label || a.template);
+}
+
+/** The template catalogue, or an empty list when it cannot be read (names then come from the service). */
+export async function getTemplatesOrNone(): Promise<AnalysisTemplate[]> {
+    try {
+        return await getTemplates();
+    } catch {
+        return [];
+    }
+}
+
 /** A template that cannot start without something drawn on the frame (the counting line). */
 export function needsDrawing(tpl: AnalysisTemplate): boolean {
     return Object.values(tpl.params).some((p) => p.type === 'line' && p.required);
@@ -300,11 +320,14 @@ const TEMPLATE_TABS: Record<string, TabKey[]> = {
     drone: ['objects', 'alerts'],
 };
 
-/** Result tabs of an analysis; objects only when it looks for object words. */
+/**
+ * Result tabs of an analysis; objects only when it looks for object words,
+ * except drone, which always stores its tracked persons and vehicles as objects.
+ */
 export function tabsFor(template: string, params: Record<string, unknown> = {}): TabKey[] {
     const tabs = TEMPLATE_TABS[template] ?? TEMPLATE_TABS.identify;
     const words = params.objects;
-    const looksForObjects = Array.isArray(words) && words.length > 0;
+    const looksForObjects = template === 'drone' || (Array.isArray(words) && words.length > 0);
     return tabs.filter((tab) => tab !== 'objects' || looksForObjects);
 }
 
@@ -325,6 +348,15 @@ export function formatAt(at: number | null, locale = 'pl'): string {
     const s = total % 60;
     const pad = (n: number) => String(n).padStart(2, '0');
     return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** Alert time (ISO from the service) as day and clock; empty when unreadable. */
+export function formatAlertAt(at: string | null, locale = 'pl'): string {
+    const ms = at ? Date.parse(at) : NaN;
+    if (!Number.isFinite(ms)) return '';
+    return new Date(ms).toLocaleString(locale === 'pl' ? 'pl-PL' : 'en-GB', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
 }
 
 export type AnalysisObject = {
@@ -386,8 +418,10 @@ export type VisionAlert = {
     label: string | null;
     analysis_id: number | null;
     stream: string | null;
-    at: number | null;
+    /** ISO time of the sighting (recording: the moment in the film). */
+    at: string | null;
     sighting_id: number | null;
+    from_recording: boolean;
 };
 
 /**

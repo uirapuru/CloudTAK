@@ -9,7 +9,7 @@ vi.mock('./video-analysis.ts', () => ({ videoAnalysisEnabled: () => enabled() })
 import { startVisionAlerts, VISION_ALERTS_POLL_MS } from './vision-alerts.ts';
 
 function alert(id: number) {
-    return { id, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: 3, sighting_id: 1 };
+    return { id, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: '2026-11-29T09:00:03Z', sighting_id: 1, from_recording: false };
 }
 
 async function flush(): Promise<void> {

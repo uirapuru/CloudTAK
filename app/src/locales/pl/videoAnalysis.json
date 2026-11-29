@@ -111,6 +111,8 @@
     "watch": {
         "alarm": "Alarmuj",
         "watched": "Szukany",
+        "disabled": "Wyłączony — włącz",
+        "enableTitle": "Włącz szukanie",
         "startTitle": "Zgłoś alarm, gdy pojawi się ponownie",
         "stopTitle": "Przestań szukać",
         "empty": "Lista szukanych jest pusta.",
@@ -133,8 +135,10 @@
         "plateNumber": "Numer tablicy",
         "addPlate": "Dodaj tablicę",
         "objectWord": "Słowo, np. plecak",
-        "addWord": "Dodaj przedmiot"
+        "addWord": "Dodaj przedmiot",
+        "objectHint": "Alarm przyjdzie tylko z analizy, która ma to słowo na liście przedmiotów."
     },
     "alertTitle": "Alarm: {label}",
-    "alertBody": "{kind} · analiza #{id}"
+    "alertBody": "{kind} · analiza #{id}",
+    "fromRecording": "z nagrania"
 }

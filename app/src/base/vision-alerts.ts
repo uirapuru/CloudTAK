@@ -58,6 +58,7 @@ export function alertText(alert: VisionAlert, t: (key: string, params?: Record<s
     const kind = known ? t(`videoAnalysis.alertKind.${alert.kind}`) : alert.kind;
     return {
         title: t('videoAnalysis.alertTitle', { label: alert.label || kind }),
-        body: t('videoAnalysis.alertBody', { kind, id: alert.analysis_id ?? '-' }),
+        body: t('videoAnalysis.alertBody', { kind, id: alert.analysis_id ?? '-' })
+            + (alert.from_recording ? ` · ${t('videoAnalysis.fromRecording')}` : ''),
     };
 }

@@ -222,8 +222,10 @@ export type Alert = {
     label: string | null;
     analysis_id: number | null;
     stream: string | null;
-    at: number | null;
+    /** ISO time of the sighting (recording: the moment in the film). */
+    at: string | null;
     sighting_id: number | null;
+    from_recording: boolean;
 };
 
 function str(value: unknown): string {
@@ -501,6 +503,13 @@ export function normalizeWatchEntry(raw: unknown): WatchEntry | null {
     };
 }
 
+/** Alert time as ISO: the service sends an ISO string; a unix time in seconds becomes ISO too. */
+function isoAt(value: unknown): string | null {
+    if (typeof value === 'number') return Number.isFinite(value) ? new Date(value * 1000).toISOString() : null;
+    if (typeof value !== 'string' || value === '') return null;
+    return Number.isFinite(Date.parse(value)) ? value : null;
+}
+
 export function normalizeAlerts(body: unknown): { alerts: Alert[]; last_id: number } {
     const b = plainObject(body);
     const alerts: Alert[] = [];
@@ -514,8 +523,9 @@ export function normalizeAlerts(body: unknown): { alerts: Alert[]; last_id: numb
             label: strOrNull(a.label),
             analysis_id: int(a.analysis_id),
             stream: strOrNull(a.stream),
-            at: num(a.at),
+            at: isoAt(a.at),
             sighting_id: int(a.sighting_id),
+            from_recording: a.from_recording === true,
         });
     }
     return { alerts, last_id: int(b.last_id) ?? 0 };

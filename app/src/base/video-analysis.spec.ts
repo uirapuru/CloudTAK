@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    analysisPath, contentRect, formatAt, isActive, progressDetail, tabsFor, thumbSrc, type Analysis,
+    analysisPath, contentRect, formatAlertAt, formatAt, isActive, progressDetail, tabsFor, thumbSrc, type Analysis,
 } from './video-analysis.ts';
 
 const BASE: Analysis = {
@@ -62,7 +62,7 @@ describe('tabsFor', () => {
     it('shows objects only when the analysis looks for words', () => {
         expect(tabsFor('identify', { objects: [] })).toEqual(['faces', 'plates', 'alerts']);
         expect(tabsFor('count', {})).toEqual(['count', 'alerts']);
-        expect(tabsFor('drone')).toEqual(['alerts']);
+        expect(tabsFor('drone')).toEqual(['objects', 'alerts']); // dron: osoby i pojazdy jako przedmioty
         expect(tabsFor('terrain', { objects: 'plecak' })).toEqual(['faces', 'alerts']);
     });
 
@@ -82,6 +82,19 @@ describe('analysisPath', () => {
     it('drops anything that is not an analysis number', () => {
         expect(analysisPath('7/../x')).toBe('/analysis');
         expect(analysisPath(['7'])).toBe('/analysis');
+    });
+});
+
+describe('formatAlertAt', () => {
+    it('shows the ISO time the service sends as day and clock', () => {
+        const text = formatAlertAt('2026-11-26T13:32:05Z', 'pl');
+        expect(text).toMatch(/26/);
+        expect(text).toMatch(/\d{2}:\d{2}:05$/);
+    });
+
+    it('is empty without a readable time', () => {
+        expect(formatAlertAt(null)).toBe('');
+        expect(formatAlertAt('jutro')).toBe('');
     });
 });
 

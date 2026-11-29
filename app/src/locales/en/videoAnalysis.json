@@ -111,6 +111,8 @@
     "watch": {
         "alarm": "Alert",
         "watched": "Watched",
+        "disabled": "Off — turn on",
+        "enableTitle": "Turn watching on",
         "startTitle": "Raise an alert when it shows up again",
         "stopTitle": "Stop watching",
         "empty": "The watchlist is empty.",
@@ -133,8 +135,10 @@
         "plateNumber": "Plate number",
         "addPlate": "Add plate",
         "objectWord": "Word, e.g. backpack",
-        "addWord": "Add object"
+        "addWord": "Add object",
+        "objectHint": "The alert comes only from an analysis that has this word on its object list."
     },
     "alertTitle": "Alert: {label}",
-    "alertBody": "{kind} · analysis #{id}"
+    "alertBody": "{kind} · analysis #{id}",
+    "fromRecording": "from a recording"
 }
