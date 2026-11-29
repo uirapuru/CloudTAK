@@ -71,7 +71,15 @@ export type LabTemplate = {
     created_at: string | null;
 };
 
-export type WorkerTemplate = { key: string; label: string; label_en: string; hint: string; hint_en: string };
+export type WorkerTemplate = {
+    key: string; label: string; label_en: string; hint: string; hint_en: string;
+    params?: Record<string, { type?: string; required?: boolean; max?: number }>;
+};
+
+/** Worker templates the lab wizard can run: no parameter it cannot collect (a line, a zone). */
+export function labWorkerTemplates(list: WorkerTemplate[]): WorkerTemplate[] {
+    return list.filter((tpl) => !Object.values(tpl.params ?? {}).some((p) => p?.required));
+}
 
 export type LabBox = { x: number; y: number; w: number; h: number; class: string; confidence: number; track: number | null };
 export type LabFrame = { t_ms: number; boxes: LabBox[]; engine_ms: number | null };

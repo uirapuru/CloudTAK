@@ -59,7 +59,7 @@
                 />
                 <optgroup :label='t("visionLab.worker")'>
                     <option
-                        v-for='w in workerTemplates'
+                        v-for='w in labWorkerTemplates(workerTemplates)'
                         :key='w.key'
                         :value='`worker:${w.key}`'
                         v-text='locale === "en" ? w.label_en : w.label'
@@ -123,7 +123,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import {
-    LIVE_DEFAULT_MIN, LIVE_MAX_MIN, buildRunBody, getLabSources, labPath, listTemplates, startRun,
+    LIVE_DEFAULT_MIN, LIVE_MAX_MIN, buildRunBody, getLabSources, labPath, labWorkerTemplates, listTemplates, startRun,
     type LabSide, type LabSources, type LabTemplate, type WorkerTemplate,
 } from '../../base/vision-lab.ts';
 
@@ -155,20 +155,32 @@ function templateOf(choice: string): LabTemplate | undefined {
     return labTemplates.value.find((x) => String(x.id) === choice.slice('inference:'.length));
 }
 
+function workerOf(choice: string): WorkerTemplate | undefined {
+    if (!choice.startsWith('worker:')) return undefined;
+    return workerTemplates.value.find((x) => x.key === choice.slice('worker:'.length));
+}
+
+/** Words input: `classes` of an inference template or `objects` (YOLOE) of a worker template. */
 function needsClasses(choice: string): boolean {
+    if (workerOf(choice)) return workerOf(choice)?.params?.objects?.type === 'words';
     return templateOf(choice)?.params_schema?.classes?.type === 'list[str]';
+}
+
+function words(text: string): string[] {
+    return text.split(',').map((w) => w.trim()).filter(Boolean);
 }
 
 function sideOf(choice: string, classes: string): LabSide | null {
     if (!choice) return null;
-    if (choice.startsWith('worker:')) return { engine: 'worker', template: choice.slice('worker:'.length), params: {} };
+    if (choice.startsWith('worker:')) {
+        const params: Record<string, unknown> = {};
+        if (needsClasses(choice) && words(classes).length) params.objects = words(classes);
+        return { engine: 'worker', template: choice.slice('worker:'.length), params };
+    }
     const tpl = templateOf(choice);
     if (!tpl) return null;
     const params: Record<string, unknown> = {};
-    if (needsClasses(choice)) {
-        const words = classes.split(',').map((w) => w.trim()).filter(Boolean);
-        if (words.length) params.classes = words;
-    }
+    if (needsClasses(choice) && words(classes).length) params.classes = words(classes);
     return { engine: 'inference', template_id: tpl.id, params };
 }
 
