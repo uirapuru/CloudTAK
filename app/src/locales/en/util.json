@@ -526,6 +526,15 @@
         "high": "High",
         "audioOn": "Turn camera sound on",
         "audioOff": "Turn camera sound off",
-        "refused": "Camera refused"
+        "refused": "Camera refused",
+        "streamStart": "Start streaming",
+        "streamStop": "Stop streaming",
+        "streamStarting": "Starting the stream (up to 20 s)",
+        "streamStopping": "Stopping the stream",
+        "streamStarted": "Streaming started",
+        "streamStopped": "Streaming stopped",
+        "streamNoAnswer": "The phone did not answer",
+        "streamNotSent": "The command could not be sent",
+        "offAir": "Camera is not streaming"
     }
 }

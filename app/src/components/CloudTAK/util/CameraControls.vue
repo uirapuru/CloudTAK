@@ -139,6 +139,13 @@
                 stroke='1'
             />
         </button>
+
+        <CameraStreamButton
+            v-if='capabilities.remote && capabilities.streaming'
+            :camera='camera'
+            :streaming='true'
+            :allow-start='false'
+        />
     </div>
 </template>
 
@@ -160,6 +167,7 @@ import {
     IconVolumeOff,
 } from '@tabler/icons-vue';
 import { TablerAlert } from '@tak-ps/vue-tabler';
+import CameraStreamButton from './CameraStreamButton.vue';
 import { useMapStore } from '../../../stores/map.ts';
 import { WorkerMessageType } from '../../../utils/events.ts';
 import type { WorkerMessage } from '../../../utils/events.ts';

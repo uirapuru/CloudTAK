@@ -111,7 +111,7 @@ import VideoLeaseSourceType from './VideoLeaseSourceType.vue';
 import FloatingPane from './FloatingPane.vue';
 import CameraControls from './CameraControls.vue';
 import { useLiveVideoStore } from '../../../stores/live-video.ts';
-import { cameraCapabilities, canControl } from '../../../base/camera-control.ts';
+import { cameraCapabilities, canControl, canStartStop } from '../../../base/camera-control.ts';
 import type { CameraCapabilities } from '../../../base/camera-control.ts';
 import VideoPlayer from '../../util/VideoPlayer.vue';
 import type { VideoPlayerMetadata } from '../../util/VideoPlayer.vue';
@@ -150,7 +150,7 @@ const video = ref(floatStore.panes.get(props.uid) as Pane<PaneVideoConfig>);
 
 const metadata = ref<VideoPlayerMetadata | undefined>();
 
-// taklab: sterowanie kamerą stacji, tylko dla strumienia ze znacznikiem kamery i uprawnieniem
+// taklab: sterowanie kamerą stacji (ruch albo zatrzymanie nadawania), tylko dla strumienia ze znacznikiem kamery i uprawnieniem
 const liveVideo = useLiveVideoStore();
 const cameraId = ref('');
 const cameraCaps = ref<CameraCapabilities | undefined>();
@@ -172,7 +172,7 @@ onMounted(async () => {
         console.warn('Camera control: permissions unavailable', err);
     }
 
-    if (!canControl(caps, permissions)) return;
+    if (!canControl(caps, permissions) && !canStartStop(caps, permissions)) return;
 
     cameraId.value = camera.id;
     audioOn.value = caps.audioOn;

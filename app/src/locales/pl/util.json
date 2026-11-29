@@ -526,6 +526,15 @@
         "high": "Wysoka",
         "audioOn": "Włącz dźwięk z kamery",
         "audioOff": "Wyłącz dźwięk z kamery",
-        "refused": "Kamera odmówiła"
+        "refused": "Kamera odmówiła",
+        "streamStart": "Uruchom nadawanie",
+        "streamStop": "Zatrzymaj nadawanie",
+        "streamStarting": "Uruchamiam nadawanie (do 20 s)",
+        "streamStopping": "Zatrzymuję nadawanie",
+        "streamStarted": "Nadawanie uruchomione",
+        "streamStopped": "Nadawanie zatrzymane",
+        "streamNoAnswer": "Telefon nie odpowiedział",
+        "streamNotSent": "Nie udało się wysłać polecenia",
+        "offAir": "Kamera nie nadaje"
     }
 }

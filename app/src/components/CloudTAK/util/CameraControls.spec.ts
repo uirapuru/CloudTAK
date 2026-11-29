@@ -29,7 +29,8 @@ class FakeChannel {
 
 function caps(overrides: Partial<CameraCapabilities> = {}): CameraCapabilities {
     return {
-        control: true, pan: true, tilt: true, zoom: false, audio: false, audioOn: false,
+        control: true, remote: false, streaming: true,
+        pan: true, tilt: true, zoom: false, audio: false, audioOn: false,
         resolution: null, resolutions: [], ...overrides
     };
 }
@@ -218,5 +219,22 @@ describe('CameraControls', () => {
 
         expect(wrapper.emitted('audio')).toEqual([[true]]);
         expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('high');
+    });
+
+    it('shows stop streaming with remote, also without control', async () => {
+        const wrapper = mountControls(caps({ control: false, pan: false, tilt: false, remote: true }));
+        expect(wrapper.findAll('button')).toHaveLength(1);
+        const button = wrapper.find('[data-test="camera-stream"]');
+        expect(button.text()).toBe(pl.cameraControl.streamStop);
+
+        await button.trigger('click');
+        const [, camera, command] = lastSent();
+        expect(camera).toBe('cam-uid');
+        expect(command).toMatchObject({ action: 'stream', on: false });
+    });
+
+    it('has no streaming button without remote', () => {
+        const wrapper = mountControls(caps());
+        expect(wrapper.find('[data-test="camera-stream"]').exists()).toBe(false);
     });
 });
