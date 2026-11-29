@@ -2,7 +2,7 @@ import type { Router } from 'vue-router';
 
 // Osobne wejścia Vite (własne strony, nie trasy aplikacji mapy) - zgodne z
 // rollupOptions.input w vite.config.ts i lokalizacjami w api/nginx.conf.js
-export const STANDALONE_PAGES = ['/analysis', '/video', '/admin', '/connection', '/docs', '/board', '/forms', '/setup'];
+export const STANDALONE_PAGES = ['/analysis', '/lab', '/video', '/admin', '/connection', '/docs', '/board', '/forms', '/setup'];
 
 /**
  * Czy ścieżka należy do osobnej strony (poza routerem mapy)

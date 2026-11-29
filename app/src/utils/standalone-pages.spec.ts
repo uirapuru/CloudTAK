@@ -15,11 +15,11 @@ function setLocation(pathname: string, search = ''): { href: string } {
 }
 
 describe('isStandalonePage', () => {
-    it.each(['/analysis', '/analysis/12', '/video', '/admin/users', '/connection', '/docs/x', '/board', '/forms', '/setup'])('%s jest osobna stroną', (p) => {
+    it.each(['/analysis', '/analysis/12', '/lab', '/lab/7', '/lab/compare', '/video', '/admin/users', '/connection', '/docs/x', '/board', '/forms', '/setup'])('%s jest osobna stroną', (p) => {
         expect(isStandalonePage(p)).toBe(true);
     });
 
-    it.each(['/', '/login', '/menu/settings', '/analysisfoo', '/administrator'])('%s należy do mapy', (p) => {
+    it.each(['/', '/login', '/menu/settings', '/analysisfoo', '/administrator', '/laboratory', '/labx'])('%s należy do mapy', (p) => {
         expect(isStandalonePage(p)).toBe(false);
     });
 });

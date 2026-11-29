@@ -89,6 +89,8 @@ export default defineConfig(({ mode }) => {
                             req.url = '/setup.html';
                         } else if (req.url?.startsWith('/analysis') && !path.extname(req.url)) {
                             req.url = '/analysis.html';
+                        } else if (req.url?.startsWith('/lab') && !path.extname(req.url)) {
+                            req.url = '/lab.html';
                         } else if (req.url?.startsWith('/video') && !path.extname(req.url)) {
                             req.url = '/video.html';
                         } else if (req.url?.startsWith('/board') && !path.extname(req.url)) {
@@ -123,6 +125,7 @@ export default defineConfig(({ mode }) => {
                     docs: path.resolve(import.meta.dirname, 'docs.html'),
                     video: path.resolve(import.meta.dirname, 'video.html'),
                     analysis: path.resolve(import.meta.dirname, 'analysis.html'),
+                    lab: path.resolve(import.meta.dirname, 'lab.html'),
                     board: path.resolve(import.meta.dirname, 'board.html'),
                     forms: path.resolve(import.meta.dirname, 'forms.html'),
                     admin: path.resolve(import.meta.dirname, 'admin.html'),

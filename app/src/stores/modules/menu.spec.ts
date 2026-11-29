@@ -34,6 +34,16 @@ describe('MenuManager.items', () => {
         expect(item?.routeWindow).toBe('cloudtak-analysis');
     });
 
+    it('opens the vision lab in its own tab only when the lab is on', () => {
+        const menu = new MenuManager({});
+        expect(menu.items.value.map((i) => i.key)).not.toContain('vision-lab');
+        menu.canSeeVisionLab.value = true;
+        const item = menu.items.value.find((i) => i.key === 'vision-lab');
+        expect(item?.route).toBe('/lab');
+        expect(item?.routeExternal).toBe(true);
+        expect(item?.routeWindow).toBe('cloudtak-lab');
+    });
+
     it('lists a single features entry and ignores a stale devices preference', () => {
         const menu = new MenuManager({});
         menu.preferenceOrder.value = [

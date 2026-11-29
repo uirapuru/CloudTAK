@@ -28,6 +28,7 @@ import {
     IconRobot,
     IconBinoculars,
     IconFaceId,
+    IconFlask,
 } from '@tabler/icons-vue';
 import ProfileConfig from '../../base/profile.ts';
 import { std } from '../../std.ts';
@@ -38,6 +39,7 @@ import { isNativePlatform } from '../../utils/capacitor.ts';
 import { reportEnabled } from '../../base/report.ts';
 import { aiChatEnabled } from '../../base/ai-chat.ts';
 import { ANALYSIS_PATH, ANALYSIS_WINDOW, videoAnalysisEnabled } from '../../base/video-analysis.ts';
+import { LAB_PATH, LAB_WINDOW, labEnabled } from '../../base/vision-lab.ts';
 
 export type MenuItemConfig = {
     key: string;
@@ -66,6 +68,8 @@ export type MenuItemConfig = {
     requiresAiChat?: boolean;
     /** taklab: only when GET /api/vision/status says enabled (OTS administrator of an environment with video analysis). */
     requiresVideoAnalysis?: boolean;
+    /** taklab: only when GET /api/vision/status says lab (vision lab on for this environment). */
+    requiresVisionLab?: boolean;
     requiresAgencyAdmin?: boolean;
 };
 
@@ -90,6 +94,7 @@ export default class MenuManager {
     canSeeReport: Ref<boolean>;
     canSeeAiChat: Ref<boolean>;
     canSeeVideoAnalysis: Ref<boolean>;
+    canSeeVisionLab: Ref<boolean>;
     pluginMenuItems: Ref<MenuItemConfig[]>;
     preferenceOrder: Ref<Profile['menu_order']>;
 
@@ -109,6 +114,7 @@ export default class MenuManager {
         this.canSeeReport = ref(false);
         this.canSeeAiChat = ref(false);
         this.canSeeVideoAnalysis = ref(false);
+        this.canSeeVisionLab = ref(false);
         this.pluginMenuItems = ref([]);
         this.preferenceOrder = ref([]);
 
@@ -166,6 +172,11 @@ export default class MenuManager {
         // taklab: "Analiza wideo" only when OTS says the account is an administrator and analysis is on.
         videoAnalysisEnabled().then((enabled) => {
             this.canSeeVideoAnalysis.value = enabled;
+        });
+
+        // taklab: "Laboratorium wizji" only when OTS says the lab is on for this environment.
+        labEnabled().then((enabled) => {
+            this.canSeeVisionLab.value = enabled;
         });
 
         try {
@@ -324,6 +335,18 @@ export default class MenuManager {
                 requiresVideoAnalysis: true,
             },
             {
+                // taklab: laboratorium wizji (porównanie silników) na osobnej stronie /lab
+                key: 'vision-lab',
+                label: 'Laboratorium wizji',
+                route: LAB_PATH,
+                routeExternal: true,
+                routeWindow: LAB_WINDOW,
+                tooltip: 'Laboratorium wizji',
+                description: 'Porównanie silników analizy na tym samym nagraniu',
+                icon: IconFlask,
+                requiresVisionLab: true,
+            },
+            {
                 // taklab: dziennik zdarzeń środowiska z OTS (tylko administrator), eksport PDF i ZIP
                 key: 'journal',
                 label: 'Dziennik',
@@ -446,6 +469,7 @@ export default class MenuManager {
                 if (item.requiresOtsAdmin && !this.canSeeOtsAccounts.value) return false;
                 if (item.requiresJournal && !this.canSeeJournal.value) return false;
                 if (item.requiresVideoAnalysis && !this.canSeeVideoAnalysis.value) return false;
+                if (item.requiresVisionLab && !this.canSeeVisionLab.value) return false;
                 if (item.requiresReport && !this.canSeeReport.value) return false;
                 if (item.requiresAiChat && !this.canSeeAiChat.value) return false;
                 if (item.requiresAgencyAdmin && !(this.isAgencyAdmin.value || this.isSystemAdmin.value)) return false;
