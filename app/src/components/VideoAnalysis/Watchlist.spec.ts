@@ -86,6 +86,12 @@ describe('Watchlist', () => {
         expect(wrapper.find('[data-testid="watch-entry"]').exists()).toBe(false);
     });
 
+    it('says under the word form that the alert needs the word in the analysis', async () => {
+        const wrapper = await mountList([]);
+        expect(wrapper.find('[data-testid="watch-word-hint"]').text())
+            .toBe('The alert comes only from an analysis that has this word on its object list.');
+    });
+
     it('adds a plate by number', async () => {
         const wrapper = await mountList([]);
         await wrapper.find('[data-testid="watch-plate-input"]').setValue('wa 12345');

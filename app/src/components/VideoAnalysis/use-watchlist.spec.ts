@@ -9,7 +9,9 @@ vi.mock('../../std.ts', () => ({
     getRuntimeToken: async () => 'tok',
 }));
 
+import { createI18n } from 'vue-i18n';
 import { useWatchlist, type Watchlist } from './use-watchlist.ts';
+import WatchButton from './WatchButton.vue';
 
 function entry(extra: Record<string, unknown>) {
     return { id: 1, kind: 'plate', label: 'x', person_id: null, plate: null, word: null, enabled: true,
@@ -48,5 +50,43 @@ describe('useWatchlist matching', () => {
         const watch = await setup([]);
         await watch.toggle('plate', 'wa 123', 'wa 123');
         expect(std).toHaveBeenCalledWith('/api/vision/watchlist', { method: 'POST', body: { kind: 'plate', plate: 'WA123', label: 'wa 123' } });
+    });
+
+    it('re-enables a disabled entry instead of deleting it', async () => {
+        const watch = await setup([entry({ plate: 'WA12345', enabled: false })]);
+        std.mockImplementation(async () => entry({ plate: 'WA12345', enabled: true }));
+        await watch.toggle('plate', 'WA12345', 'x');
+        expect(std).toHaveBeenCalledWith('/api/vision/watchlist/1', { method: 'PATCH', body: { enabled: true } });
+        expect(std).not.toHaveBeenCalledWith('/api/vision/watchlist/1', { method: 'DELETE' });
+        expect(watch.items.value[0].enabled).toBe(true);
+    });
+});
+
+describe('WatchButton', () => {
+    beforeEach(() => std.mockReset());
+
+    const i18n = createI18n({ legacy: false, locale: 'pl', messages: { pl: { videoAnalysis: { watch: {
+        alarm: 'Alarmuj', watched: 'Szukany', disabled: 'Wyłączony — włącz',
+        startTitle: 's', stopTitle: 'p', enableTitle: 'e',
+    } } } } });
+
+    async function button(enabled: boolean) {
+        const watch = await setup([entry({ plate: 'WA12345', enabled })]);
+        return mount(WatchButton, { props: { watch, kind: 'plate', value: 'WA12345', label: 'x' },
+            global: { plugins: [i18n] } });
+    }
+
+    it('shows a watched entry as watched', async () => {
+        expect((await button(true)).text()).toBe('Szukany');
+    });
+
+    it('shows a disabled entry as off with a way to turn it on', async () => {
+        const wrapper = await button(false);
+        expect(wrapper.text()).toBe('Wyłączony — włącz');
+        std.mockImplementation(async () => entry({ plate: 'WA12345', enabled: true }));
+        await wrapper.find('[data-testid="watch-button"]').trigger('click');
+        await flushPromises();
+        expect(std).toHaveBeenCalledWith('/api/vision/watchlist/1', { method: 'PATCH', body: { enabled: true } });
+        expect(wrapper.text()).toBe('Szukany');
     });
 });

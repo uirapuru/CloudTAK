@@ -142,7 +142,10 @@ import {
     type Analysis,
     type AnalysisNotice,
     type TabKey,
+    type AnalysisTemplate,
+    analysisTemplateLabel,
     getAnalysis,
+    getTemplatesOrNone,
     isActive,
     liveStreamUrl,
     progressDetail,
@@ -169,7 +172,7 @@ const TAB_COMPONENTS: Record<TabKey, Component> = {
     alerts: AlertsTab,
 };
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 
 const id = computed(() => Number(route.params.id));
@@ -188,12 +191,14 @@ let timer: ReturnType<typeof setInterval> | undefined;
 /** Bumped on every id change and unmount, so a late answer for another analysis is dropped. */
 let run = 0;
 
+const templates = ref<AnalysisTemplate[]>([]);
+
 const tabs = computed(() => analysis.value ? tabsFor(analysis.value.template, analysis.value.params) : []);
 
 const title = computed(() => {
     const a = analysis.value;
     if (!a) return t('videoAnalysis.title');
-    const values = { id: a.id, template: a.template_label || a.template, label: a.label };
+    const values = { id: a.id, template: analysisTemplateLabel(a, templates.value, locale.value), label: a.label };
     return a.source === 'live' ? t('videoAnalysis.headLive', values) : t('videoAnalysis.headRecording', values);
 });
 
@@ -278,6 +283,7 @@ async function stop(): Promise<void> {
 }
 
 onMounted(async () => {
+    void getTemplatesOrNone().then((list) => { templates.value = list; });
     token.value = await getRuntimeToken();
     await open();
 });

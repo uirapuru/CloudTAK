@@ -96,4 +96,29 @@ describe('AnalysisApp', () => {
         expect(list.text()).toContain('administrator');
         expect(wrapper.find('[data-testid="analysis-new"]').attributes('href')).toBe('/analysis/new');
     });
+
+    it('names the template in the language of the screen when the catalogue is loaded', async () => {
+        std.mockImplementation(async (url: string) => {
+            if (url === '/api/vision/status') return { enabled: true };
+            if (url === '/api/vision/templates') {
+                return { templates: [{ key: 'count', label: 'Liczenie przechodniów', hint: '', label_en: 'People counting', hint_en: '', params: {} }] };
+            }
+            if (url === '/api/vision/analyses') {
+                return {
+                    notice: null,
+                    analyses: [{
+                        id: 12, source: 'live', label: 'operator', account: null, created_by: 'administrator',
+                        created_at: '2026-11-29 10:00:00', started_at: null, finished_at: null, state: 'done',
+                        percent: null, elapsed_s: null, persons: 1, error: null,
+                        template: 'count', template_label: 'Liczenie przechodniów', params: {},
+                    }],
+                };
+            }
+            throw new Error(`unexpected ${url}`);
+        });
+
+        const wrapper = await mountApp();
+
+        expect(wrapper.find('[data-testid="analysis-list"]').text()).toContain('#12 People counting');
+    });
 });

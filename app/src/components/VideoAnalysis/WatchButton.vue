@@ -2,9 +2,9 @@
     <button
         type='button'
         class='btn btn-sm'
-        :class='watched ? "btn-danger" : "btn-outline-danger"'
+        :class='state === "on" ? "btn-danger" : state === "off" ? "btn-outline-secondary" : "btn-outline-danger"'
         :disabled='watch.busy.value'
-        :title='watched ? t("videoAnalysis.watch.stopTitle") : t("videoAnalysis.watch.startTitle")'
+        :title='t(`videoAnalysis.watch.${TITLES[state]}`)'
         data-testid='watch-button'
         @click.stop='watch.toggle(kind, value, label)'
     >
@@ -13,7 +13,7 @@
             stroke='1.5'
             class='me-1'
         />
-        <span v-text='watched ? t("videoAnalysis.watch.watched") : t("videoAnalysis.watch.alarm")' />
+        <span v-text='t(`videoAnalysis.watch.${TEXTS[state]}`)' />
     </button>
 </template>
 
@@ -34,5 +34,14 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-const watched = computed(() => props.watch.find(props.kind, props.value) !== null);
+/** on: watched (click deletes), off: on the list but switched off (click switches on), none: not on the list. */
+type State = 'on' | 'off' | 'none';
+const TEXTS: Record<State, string> = { on: 'watched', off: 'disabled', none: 'alarm' };
+const TITLES: Record<State, string> = { on: 'stopTitle', off: 'enableTitle', none: 'startTitle' };
+
+const state = computed<State>(() => {
+    const entry = props.watch.find(props.kind, props.value);
+    if (entry === null) return 'none';
+    return entry.enabled ? 'on' : 'off';
+});
 </script>

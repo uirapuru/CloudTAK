@@ -4,7 +4,7 @@
  */
 import { ref, shallowRef, onMounted } from 'vue';
 import {
-    type WatchEntry, type WatchKind, addWatch, deleteWatch, listWatchlist, normalisePlate, watchKey,
+    type WatchEntry, type WatchKind, addWatch, deleteWatch, listWatchlist, normalisePlate, patchWatch, watchKey,
 } from '../../base/video-analysis.ts';
 
 export function watchValue(entry: WatchEntry): string | number | null {
@@ -32,12 +32,15 @@ export function useWatchlist() {
         return items.value.find((e) => e.kind === kind && watchKey(kind, watchValue(e)) === key) ?? null;
     }
 
-    /** Watched -> delete the entry, not watched -> create it. */
+    /** Watched -> delete the entry, switched off -> switch it on, not watched -> create it. */
     async function toggle(kind: WatchKind, value: string | number, label: string): Promise<void> {
         busy.value = true;
         try {
             const existing = find(kind, value);
-            if (existing) {
+            if (existing && !existing.enabled) {
+                const updated = await patchWatch(existing.id, { enabled: true });
+                items.value = items.value.map((e) => (e.id === existing.id ? updated : e));
+            } else if (existing) {
                 await deleteWatch(existing.id);
                 items.value = items.value.filter((e) => e.id !== existing.id);
             } else {

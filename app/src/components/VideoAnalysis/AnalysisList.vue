@@ -71,7 +71,7 @@
                 <div class='flex-grow-1 d-flex flex-column overflow-hidden'>
                     <span
                         class='fw-semibold text-truncate'
-                        v-text='`#${a.id} ${a.template_label || a.template}`'
+                        v-text='`#${a.id} ${analysisTemplateLabel(a, templates, locale)}`'
                     />
                     <span class='small text-truncate'>
                         {{ a.label }} · {{ a.source === "live" ? t("videoAnalysis.live") : t("videoAnalysis.recording") }}
@@ -102,6 +102,9 @@ import {
     POLL_MS,
     type Analysis,
     type AnalysisNotice,
+    type AnalysisTemplate,
+    analysisTemplateLabel,
+    getTemplatesOrNone,
     isActive,
     listAnalyses,
     progressDetail,
@@ -116,6 +119,7 @@ const loading = ref(true);
 const error = ref<Error | undefined>();
 const analyses = ref<Analysis[]>([]);
 const notice = ref<AnalysisNotice | null>(null);
+const templates = ref<AnalysisTemplate[]>([]);
 
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -146,6 +150,7 @@ async function reload(): Promise<void> {
 }
 
 onMounted(async () => {
+    void getTemplatesOrNone().then((list) => { templates.value = list; });
     await reload();
     loading.value = false;
 });

@@ -160,6 +160,11 @@
                 v-text='t("videoAnalysis.watch.addWord")'
             />
         </form>
+        <div
+            class='small text-muted'
+            data-testid='watch-word-hint'
+            v-text='t("videoAnalysis.watch.objectHint")'
+        />
     </div>
 </template>
 
