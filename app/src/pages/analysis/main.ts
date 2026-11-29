@@ -9,7 +9,7 @@ import { analysisPath } from '../../base/video-analysis.ts';
 import App from '../../App.vue'
 
 // taklab: video analysis on its own page (/analysis), opened from the map menu in the
-// "cloudtak-analysis" tab. The watchlist is filled by later work.
+// "cloudtak-analysis" tab.
 initServiceWorker();
 initGlobalErrorReporting();
 
@@ -33,8 +33,7 @@ const router = VueRouter.createRouter({
             },{
                 path: 'watchlist',
                 name: 'analysis-watchlist',
-                component: Placeholder,
-                meta: { soon: true },
+                component: () => import('../../components/VideoAnalysis/Watchlist.vue'),
             },{
                 path: ':id(\\d+)',
                 name: 'analysis-view',

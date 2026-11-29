@@ -1,6 +1,10 @@
 <template>
     <section data-testid='analysis-plates'>
         <TablerAlert
+            v-if='watch.error.value'
+            :err='watch.error.value'
+        />
+        <TablerAlert
             v-if='error'
             :err='error'
         />
@@ -44,7 +48,13 @@
                         v-text='t("videoAnalysis.plateFirstLast", { first: p.first_at, last: p.last_at })'
                     />
                 </div>
-                <!-- Task 16: the "Alarmuj" (watch) button for this plate goes here -->
+                <WatchButton
+                    class='flex-shrink-0'
+                    :watch='watch'
+                    kind='plate'
+                    :value='p.plate'
+                    :label='p.name || p.plate'
+                />
             </div>
         </div>
     </section>
@@ -56,6 +66,8 @@ import { useI18n } from 'vue-i18n';
 import { TablerAlert, TablerLoading } from '@tak-ps/vue-tabler';
 import { type Analysis, type AnalysisPlate, getPlates, imageSrc } from '../../../base/video-analysis.ts';
 import { useResults } from './use-results.ts';
+import WatchButton from '../WatchButton.vue';
+import { useWatchlist } from '../use-watchlist.ts';
 
 const props = defineProps<{
     analysis: Analysis;
@@ -64,6 +76,7 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
+const watch = useWatchlist();
 const { data: plates, error, loading } = useResults<AnalysisPlate[]>(() => props.analysis, getPlates, []);
 </script>
 

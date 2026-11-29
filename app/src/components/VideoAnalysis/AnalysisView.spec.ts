@@ -40,6 +40,7 @@ function respond(a: Record<string, unknown>) {
                     thumb_url: '', moments: [] },
             ] };
         }
+        if (u === '/api/vision/watchlist') return { items: [{ id: 2, kind: 'plate', label: 'WA12345', person_id: null, plate: 'WA12345', word: null, enabled: true, created_by: 'a', created_at: '', photo: null, thumb_url: null }] };
         if (u === '/api/vision/alerts?analysis=5') {
             return { alerts: [{ id: 4, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: 12, sighting_id: 99 }], last_id: 9 };
         }
@@ -118,6 +119,21 @@ describe('AnalysisView', () => {
         expect(rows[0].find('img').attributes('src')).toContain('token=tok');
         expect(rows[1].find('img').exists()).toBe(false);
         expect(rows[1].text()).toContain('GD777');
+    });
+
+    it('the plates tab shows who is watched and watches another plate on click', async () => {
+        respond(analysis({ template: 'plates' }));
+        const wrapper = await mountView();
+        await wrapper.find('[data-testid="analysis-tab-plates"]').trigger('click');
+        await flushPromises();
+
+        const buttons = wrapper.findAll('[data-testid="watch-button"]');
+        expect(buttons[0].text()).toBe('Watched');
+        expect(buttons[1].text()).toBe('Alert');
+
+        await buttons[1].trigger('click');
+        await flushPromises();
+        expect(std).toHaveBeenCalledWith('/api/vision/watchlist', { method: 'POST', body: { kind: 'plate', plate: 'GD777', label: 'GD777' } });
     });
 
     it('the alerts tab asks for the alerts of this analysis only', async () => {

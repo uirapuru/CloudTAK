@@ -80,6 +80,15 @@ export function openAnalysis(id: number): void {
     window.open(analysisPath(id), ANALYSIS_WINDOW);
 }
 
+/** taklab: notification target - analysis addresses open in the analysis tab, the rest in the map router. */
+export function openNotificationUrl(url: string, push: (url: string) => unknown): void {
+    if (url === ANALYSIS_PATH || url.startsWith(`${ANALYSIS_PATH}/`)) {
+        window.open(url, ANALYSIS_WINDOW);
+    } else {
+        push(url);
+    }
+}
+
 /** taklab: open the new-analysis wizard in the analysis tab with the source (and template) chosen. */
 export function openNewAnalysis(query: { path?: string; recording_id?: string; template?: string }): void {
     const params = new URLSearchParams();

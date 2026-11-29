@@ -108,5 +108,34 @@
     "pickSource": "Wybierz źródło",
     "missingRecording": "Tego nagrania nie ma na liście — może jeszcze się przetwarza.",
     "missingLive": "Ta transmisja teraz nie nadaje.",
-    "range": "od {min} do {max}"
+    "range": "od {min} do {max}",
+    "watch": {
+        "alarm": "Alarmuj",
+        "watched": "Szukany",
+        "startTitle": "Zgłoś alarm, gdy pojawi się ponownie",
+        "stopTitle": "Przestań szukać",
+        "empty": "Lista szukanych jest pusta.",
+        "kind": {
+            "person": "Osoba",
+            "plate": "Tablica",
+            "object": "Przedmiot"
+        },
+        "pending": "czeka na kartę GPU",
+        "photoError": "Nie udało się odczytać twarzy ze zdjęcia.",
+        "enabled": "Szukaj",
+        "delete": "Usuń z listy",
+        "addPhoto": "Dodaj osobę ze zdjęcia",
+        "name": "Imię lub opis",
+        "add": "Dodaj",
+        "noFile": "Wybierz zdjęcie.",
+        "noName": "Wpisz imię lub opis.",
+        "badType": "Zdjęcie musi być JPEG albo PNG.",
+        "tooLarge": "Zdjęcie jest większe niż 5 MB.",
+        "plateNumber": "Numer tablicy",
+        "addPlate": "Dodaj tablicę",
+        "objectWord": "Słowo, np. plecak",
+        "addWord": "Dodaj przedmiot"
+    },
+    "alertTitle": "Alarm: {label}",
+    "alertBody": "{kind} · analiza #{id}"
 }

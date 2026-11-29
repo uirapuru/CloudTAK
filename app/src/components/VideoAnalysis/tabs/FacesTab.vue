@@ -1,6 +1,10 @@
 <template>
     <section>
         <TablerAlert
+            v-if='watch.error.value'
+            :err='watch.error.value'
+        />
+        <TablerAlert
             v-if='error'
             :err='error'
         />
@@ -64,7 +68,13 @@
                         v-text='m.moment'
                     />
                 </div>
-                <!-- Task 16: the "Alarmuj" (watch) button for this person goes here -->
+                <WatchButton
+                    class='align-self-start flex-shrink-0'
+                    :watch='watch'
+                    kind='person'
+                    :value='selected.id'
+                    :label='selected.label'
+                />
             </div>
         </div>
     </section>
@@ -77,6 +87,8 @@ import { useI18n } from 'vue-i18n';
 import { TablerAlert, TablerLoading } from '@tak-ps/vue-tabler';
 import { type Analysis, type AnalysisFace, getFaces, thumbSrc } from '../../../base/video-analysis.ts';
 import { useResults } from './use-results.ts';
+import WatchButton from '../WatchButton.vue';
+import { useWatchlist } from '../use-watchlist.ts';
 
 const props = defineProps<{
     analysis: Analysis;
@@ -86,6 +98,7 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const { data: faces, error, loading } = useResults<AnalysisFace[]>(() => props.analysis, getFaces, []);
+const watch = useWatchlist();
 const selectedId = ref<number | null>(null);
 const selected = computed(() => faces.value.find((f) => f.id === selectedId.value) ?? null);
 </script>

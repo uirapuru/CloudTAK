@@ -1,6 +1,10 @@
 <template>
     <section>
         <TablerAlert
+            v-if='watch.error.value'
+            :err='watch.error.value'
+        />
+        <TablerAlert
             v-if='error'
             :err='error'
         />
@@ -41,7 +45,13 @@
                         class='text-muted'
                         v-text='detail(o)'
                     />
-                    <!-- Task 16: the "Alarmuj" (watch) button for this word goes here -->
+                    <WatchButton
+                        class='mt-1'
+                        :watch='watch'
+                        kind='object'
+                        :value='o.word'
+                        :label='o.word'
+                    />
                 </div>
             </div>
         </div>
@@ -54,6 +64,8 @@ import { useI18n } from 'vue-i18n';
 import { TablerAlert, TablerLoading } from '@tak-ps/vue-tabler';
 import { type Analysis, type AnalysisObject, formatAt, getObjects, imageSrc } from '../../../base/video-analysis.ts';
 import { useResults } from './use-results.ts';
+import WatchButton from '../WatchButton.vue';
+import { useWatchlist } from '../use-watchlist.ts';
 
 const props = defineProps<{
     analysis: Analysis;
@@ -69,6 +81,7 @@ function detail(o: AnalysisObject): string {
     return parts.filter(Boolean).join(' · ');
 }
 
+const watch = useWatchlist();
 const { data: objects, error, loading } = useResults<AnalysisObject[]>(() => props.analysis, getObjects, []);
 </script>
 

@@ -108,5 +108,34 @@
     "pickSource": "Pick a source",
     "missingRecording": "This recording is not on the list. It may still be processing.",
     "missingLive": "This stream is not on air now.",
-    "range": "from {min} to {max}"
+    "range": "from {min} to {max}",
+    "watch": {
+        "alarm": "Alert",
+        "watched": "Watched",
+        "startTitle": "Raise an alert when it shows up again",
+        "stopTitle": "Stop watching",
+        "empty": "The watchlist is empty.",
+        "kind": {
+            "person": "Person",
+            "plate": "Plate",
+            "object": "Object"
+        },
+        "pending": "waiting for a GPU card",
+        "photoError": "The face could not be read from the photo.",
+        "enabled": "Watch",
+        "delete": "Remove from the list",
+        "addPhoto": "Add a person from a photo",
+        "name": "Name or description",
+        "add": "Add",
+        "noFile": "Pick a photo.",
+        "noName": "Enter a name or description.",
+        "badType": "The photo must be JPEG or PNG.",
+        "tooLarge": "The photo is larger than 5 MB.",
+        "plateNumber": "Plate number",
+        "addPlate": "Add plate",
+        "objectWord": "Word, e.g. backpack",
+        "addWord": "Add object"
+    },
+    "alertTitle": "Alert: {label}",
+    "alertBody": "{kind} · analysis #{id}"
 }

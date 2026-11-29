@@ -428,3 +428,55 @@ export function when(iso: string, locale = 'pl'): string {
     if (!Number.isFinite(d.getTime())) return iso;
     return d.toLocaleString(locale === 'pl' ? 'pl-PL' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }
+
+export type WatchKind = 'person' | 'plate' | 'object';
+
+export type WatchEntry = {
+    id: number;
+    kind: WatchKind;
+    label: string;
+    person_id: number | null;
+    plate: string | null;
+    word: string | null;
+    enabled: boolean;
+    created_by: string;
+    created_at: string;
+    photo: { state: 'pending' | 'done' | 'error'; error: string | null } | null;
+    thumb_url: string | null;
+};
+
+/** Largest photo the service takes for a watched person. */
+export const WATCH_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+export async function listWatchlist(): Promise<WatchEntry[]> {
+    const body = await std('/api/vision/watchlist') as { items?: WatchEntry[] };
+    return Array.isArray(body.items) ? body.items : [];
+}
+
+/** Watch a person (person_id), a plate or an object word; a duplicate gives back the existing entry. */
+export async function addWatch(entry: { kind: WatchKind; person_id?: number; plate?: string; word?: string; label?: string }): Promise<WatchEntry> {
+    return await std('/api/vision/watchlist', { method: 'POST', body: entry }) as WatchEntry;
+}
+
+/** Watch a person known only from a photo; the service reads the face when a GPU card is free. */
+export async function addWatchPhoto(file: File, label: string): Promise<WatchEntry> {
+    if (file.size > WATCH_PHOTO_MAX_BYTES) throw new Error('photo-too-large');
+    return await std('/api/vision/watchlist/photo', {
+        method: 'POST',
+        body: file,
+        headers: { 'Content-Type': file.type, 'X-Label': encodeURIComponent(label) },
+    }) as WatchEntry;
+}
+
+export async function patchWatch(id: number, change: { enabled?: boolean; label?: string }): Promise<WatchEntry> {
+    return await std(`/api/vision/watchlist/${id}`, { method: 'PATCH', body: change }) as WatchEntry;
+}
+
+export async function deleteWatch(id: number): Promise<void> {
+    await std(`/api/vision/watchlist/${id}`, { method: 'DELETE' });
+}
+
+/** Thumbnail of a watchlist entry for <img>, or '' when it has none. */
+export function watchThumbSrc(entry: WatchEntry, token: string | undefined): string {
+    return entry.thumb_url ? imageSrc(entry.thumb_url, token) : '';
+}
