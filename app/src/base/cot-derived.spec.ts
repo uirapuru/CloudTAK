@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from '../types.ts';
 import COT, { OriginMode } from './cot.ts';
-import { derivedFeatures, sensorFootprint, sensorStyle, SENSOR_COLOR, SENSOR_FILL_OPACITY } from './cot/derived.ts';
+import { derivedFeatures, sensorFootprint, sensorStyle, OFF_AIR_SENSOR_COLOR, SENSOR_COLOR, SENSOR_FILL_OPACITY } from './cot/derived.ts';
 
 type Sensor = NonNullable<Feature['properties']['sensor']>;
 
@@ -88,6 +88,15 @@ describe('derivedFeatures', () => {
             'sensor-color': SENSOR_COLOR,
             'sensor-fill-opacity': SENSOR_FILL_OPACITY
         });
+    });
+
+    it('greys the footprint of a TakLab camera that is off air', () => {
+        const caps = { control: false, remote: true, streaming: false, pan: false, tilt: false, zoom: false, audio: false, audioOn: false, resolution: null, resolutions: [] };
+        const [off] = derivedFeatures(feature({ sensor, metadata: { taklab_camera: caps } }), COT.vectorId);
+        expect(off.properties['sensor-color']).toEqual(OFF_AIR_SENSOR_COLOR);
+
+        const [on] = derivedFeatures(feature({ sensor, metadata: { taklab_camera: { ...caps, streaming: true } } }), COT.vectorId);
+        expect(on.properties['sensor-color']).toEqual(SENSOR_COLOR);
     });
 
     it('dims with a stale parent', () => {

@@ -1,5 +1,6 @@
 import { sector } from '@turf/sector';
 import type { Feature } from '../../types.ts';
+import { isCameraOffAir } from '../camera-control.ts';
 import type {
     Feature as GeoJSONFeature,
     Geometry as GeoJSONGeometry,
@@ -17,6 +18,8 @@ export type DerivedFeature = GeoJSONFeature<GeoJSONGeometry, Record<string, unkn
 export const DERIVED_SENSOR = 'sensor';
 
 export const SENSOR_COLOR = '#3b82f6';
+/** taklab: footprint of a TakLab camera that is off air (streaming="0") */
+export const OFF_AIR_SENSOR_COLOR = '#94a3b8';
 export const SENSOR_FILL_OPACITY = 0.18;
 export const SENSOR_STROKE_OPACITY = 0.7;
 
@@ -75,6 +78,7 @@ export function derivedFeatures(
 
         if (geometry) {
             const style = sensorStyle(sensor);
+            if (isCameraOffAir(feature.properties.metadata)) style.color = OFF_AIR_SENSOR_COLOR;
             const dim = typeof feature.properties['marker-opacity'] === 'number'
                 ? feature.properties['marker-opacity']
                 : 1;

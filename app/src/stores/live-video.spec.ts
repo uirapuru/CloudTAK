@@ -167,6 +167,22 @@ describe('live video store', () => {
         expect(store.showOnMap('nomarker')).toBeNull();
     });
 
+    it('never pairs a TakLab camera marker that is off air', async () => {
+        const store = useLiveVideoStore();
+        const offAir = { control: false, remote: true, streaming: false, pan: false, tilt: false, zoom: false, audio: false, audioOn: false, resolution: null, resolutions: [] };
+        filter.mockResolvedValueOnce(new Set([
+            { id: 'cam-1-taklab-video', geometry: { type: 'Point', coordinates: [17, 51] }, properties: { callsign: 'WOLF', sensor: { azimuth: 1, fov: 60, range: 200 }, video: { url: 'rtsp://h:8554/operator' }, metadata: { taklab_camera: offAir } } },
+        ]));
+        store.running = true;
+        await store.scanMarkers();
+        expect(store.cameras.map((c) => c.id)).toEqual(['cam-1-taklab-video']);
+
+        store.apply(answer([stream('operator')]));
+        expect(store.liveCameras.size).toBe(0);
+        expect(store.isLiveMarker({ video: { url: 'rtsp://h:8554/operator' }, metadata: { taklab_camera: offAir } })).toBe(false);
+        expect(store.isLiveMarker({ video: { url: 'rtsp://h:8554/operator' }, metadata: { taklab_camera: { ...offAir, streaming: true } } })).toBe(true);
+    });
+
     it('opens the OTS HLS bridge feed of the path, the marker URL as fallback', async () => {
         const store = useLiveVideoStore();
         const floatStore = useFloatStore();

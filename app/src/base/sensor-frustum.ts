@@ -9,8 +9,8 @@
  * would drift across the map with every pan and the frustum would only show
  * from below the surface. The layer is redrawn when the terrain arrives. Four side faces and the
  * far face span fov x vfov around the azimuth, tilted by elevation, out to
- * the slant range. A camera of a live stream is red, the rest keep the
- * blue of the 2D footprint.
+ * the slant range. A camera of a live stream is red, a TakLab camera that
+ * is off air (streaming="0") is grey, the rest keep the blue of the 2D footprint.
  *
  * Geometry and layer data are pure functions; deck.gl is loaded only when
  * there is something to draw.
@@ -19,6 +19,7 @@
 import { SENSOR_COLOR } from './cot/derived.ts';
 import type { CameraMarker } from '../stores/live-video.ts';
 import { markerMatchesStream, type LiveVideoStream } from './live-video.ts';
+import { isCameraOffAir } from './camera-control.ts';
 
 export const APEX_HEIGHT_M = 1.5;
 /** Longest frustum drawn; a typo in range must not paint half a country. */
@@ -31,6 +32,7 @@ export type RGBA = [number, number, number, number];
 export type Position3D = [number, number, number];
 
 export const LIVE_RGB: RGB = [220, 38, 38];
+export const OFF_AIR_RGB: RGB = [148, 163, 184];
 
 export function hexToRgb(hex: string): RGB {
     const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -208,8 +210,9 @@ export function frustumData(
     for (const camera of cameras) {
         const ground = elevation(camera.coordinates);
         if (ground === null) continue;
-        const isLive = live.some((s) => markerMatchesStream(camera, s.path));
-        const rgb = isLive ? LIVE_RGB : SENSOR_RGB;
+        const offAir = isCameraOffAir(camera.metadata);
+        const isLive = !offAir && live.some((s) => markerMatchesStream(camera, s.path));
+        const rgb = isLive ? LIVE_RGB : (offAir ? OFF_AIR_RGB : SENSOR_RGB);
 
         if (isLive) {
             out.rings.push({ id: camera.id, position: [camera.coordinates[0], camera.coordinates[1], ground], color: [...LIVE_RGB, 255] });

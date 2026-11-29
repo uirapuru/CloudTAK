@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     APEX_HEIGHT_M,
     LIVE_RGB,
+    OFF_AIR_RGB,
     SENSOR_RGB,
     MAX_RANGE_M,
     frustum,
@@ -118,6 +119,18 @@ describe('sensor frustum layer data', () => {
         expect(data.edges).toHaveLength(10);
         expect(data.rings).toEqual([{ id: 'A', position: [17, 51, 50], color: [...LIVE_RGB, 255] }]);
         expect(data.faces[0].polygon[0][2]).toBe(50 + APEX_HEIGHT_M);
+    });
+
+    it('draws a TakLab camera that is off air grey, without a ring', () => {
+        const offAir = { control: false, remote: true, streaming: false, pan: false, tilt: false, zoom: false, audio: false, audioOn: false, resolution: null, resolutions: [] };
+        const data = frustumData([
+            camera('A', { video: { url: 'rtsp://h:8554/operator' }, metadata: { taklab_camera: offAir } }),
+        ], [live], () => 50);
+
+        expect(data.faces).toHaveLength(5);
+        expect(data.faces.every((f) => f.color.slice(0, 3).join() === OFF_AIR_RGB.join())).toBe(true);
+        expect(data.edges.every((e) => e.color.slice(0, 3).join() === OFF_AIR_RGB.join())).toBe(true);
+        expect(data.rings).toEqual([]);
     });
 
     it('rings a live camera without a sensor and stands at 0 m without terrain', () => {

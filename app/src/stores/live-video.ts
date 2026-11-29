@@ -22,6 +22,7 @@ import {
     type LiveVideoList,
     type LiveVideoStream,
 } from '../base/live-video.ts';
+import { isCameraOffAir } from '../base/camera-control.ts';
 import type { Feature, VideoConnectionList } from '../types.ts';
 
 export const POLL_VISIBLE_MS = 5_000;
@@ -92,11 +93,14 @@ export const useLiveVideoStore = defineStore('liveVideo', {
         count(state): number {
             return state.streams.length;
         },
-        /** Camera marker of each live path (only markers that match a stream). */
+        /**
+         * Camera marker of each live path (only markers that match a stream).
+         * A TakLab camera marker with streaming="0" is off air and never live.
+         */
         liveCameras(state): Map<string, CameraMarker> {
             const out = new Map<string, CameraMarker>();
             for (const s of state.streams) {
-                const camera = state.cameras.find((c) => markerMatchesStream(c, s.path));
+                const camera = state.cameras.find((c) => !isCameraOffAir(c.metadata) && markerMatchesStream(c, s.path));
                 if (camera) out.set(s.path, camera);
             }
             return out;
@@ -201,6 +205,7 @@ export const useLiveVideoStore = defineStore('liveVideo', {
         },
         /** Is this marker the camera of a live stream? */
         isLiveMarker(properties: { video?: { url?: unknown } | null; metadata?: unknown }): boolean {
+            if (isCameraOffAir(properties.metadata)) return false;
             return streamOfMarker(properties, this.streams) !== null;
         },
         async scanMarkers(): Promise<void> {
