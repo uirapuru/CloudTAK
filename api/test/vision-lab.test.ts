@@ -55,7 +55,7 @@ test('startRun posts the body to OTS and returns runs', async () => {
     const { control, seen } = fake(() => json({ runs: [RUN] }, 201));
     const body = labRunBody({ source: { kind: 'recording', recording_id: 'r1' },
         a: { engine: 'worker', template: 'identify', params: {} }, b: null });
-    const out = await control.startRun(AUTH, body);
+    const out = await control.startLabRun(AUTH, body);
     assert.equal(seen[0].url, 'https://public-ots:8443/api/taklab/vision/lab/runs');
     assert.equal(seen[0].method, 'POST');
     assert.deepEqual(JSON.parse(String(seen[0].body)), body);
@@ -69,11 +69,11 @@ test('run, stop, frames, live and compare call the lab paths', async () => {
         if (s.url.includes('/compare')) return json({ a: {}, b: {}, classes: {} });
         return json(RUN);
     });
-    await control.run(AUTH, '4');
-    await control.stopRun(AUTH, '4');
-    const frames = await control.frames(AUTH, '4', 200, 5000);
-    await control.live(AUTH, '4');
-    await control.compare(AUTH, '4', '5');
+    await control.labRun(AUTH, '4');
+    await control.stopLabRun(AUTH, '4');
+    const frames = await control.labFrames(AUTH, '4', 200, 5000);
+    await control.labLive(AUTH, '4');
+    await control.labCompare(AUTH, '4', '5');
     assert.deepEqual(seen.map((s) => `${s.method} ${s.url.replace('https://public-ots:8443/api/taklab/vision', '')}`), [
         'GET /lab/runs/4', 'POST /lab/runs/4/stop', 'GET /lab/runs/4/frames?from_ms=200&to_ms=5000',
         'GET /lab/runs/4/live', 'GET /lab/compare?a=4&b=5',
@@ -83,13 +83,13 @@ test('run, stop, frames, live and compare call the lab paths', async () => {
 
 test('ids are digits only', async () => {
     const { control } = fake(() => json(RUN));
-    await assert.rejects(control.run(AUTH, '4/../x'));
-    await assert.rejects(control.compare(AUTH, '1', 'b'));
+    await assert.rejects(control.labRun(AUTH, '4/../x'));
+    await assert.rejects(control.labCompare(AUTH, '1', 'b'));
 });
 
 test('template validation errors reach the user with the block name', async () => {
     const { control } = fake(() => json({ error: 'Szablon odrzucony.', errors: ['krok „hook”: blok roboflow_core/webhook_sink niedozwolony'] }, 400));
-    await assert.rejects(control.addTemplate(AUTH, labTemplateBody({ name: 'z', definition: { steps: [] } })),
+    await assert.rejects(control.addLabTemplate(AUTH, labTemplateBody({ name: 'z', definition: { steps: [] } })),
         (err: { status: number; safe: string }) => err.status === 400 && /webhook_sink/.test(err.safe));
 });
 
@@ -97,9 +97,9 @@ test('templates, patch and delete call OTS', async () => {
     const { control, seen } = fake((s) => s.method === 'GET'
         ? json({ templates: [{ id: 1, name: 'rfdetr' }], worker_templates: [{ key: 'identify' }] })
         : json({ id: 3, deleted: 3 }));
-    const out = await control.templates(AUTH);
-    await control.patchTemplate(AUTH, '3', { name: 'nowy' });
-    await control.deleteTemplate(AUTH, '3');
+    const out = await control.labTemplates(AUTH);
+    await control.patchLabTemplate(AUTH, '3', { name: 'nowy' });
+    await control.deleteLabTemplate(AUTH, '3');
     assert.equal(out.templates[0].name, 'rfdetr');
     assert.deepEqual(seen.map((s) => s.method), ['GET', 'PATCH', 'DELETE']);
     assert.ok(seen[1].url.endsWith('/lab/templates/3'));

@@ -1,6 +1,7 @@
 import Err from '@openaddresses/batch-error';
 import { VisionControl, safeNumber } from './vision.js';
 import type { CertAuth } from './recordings.js';
+import type { LabCompareOut, LabFramesOut, LabLiveOut, LabRunOut, LabRunsOut, LabTemplateOut, LabTemplatesOut } from './vision-lab-types.js';
 
 // taklab: vision lab (docs/superpowers/specs/2026-11-29-vision-lab-design.md in ~/taklab).
 // Every call goes to OTS /api/taklab/vision/lab/* with the client certificate; OTS checks the
@@ -24,6 +25,13 @@ export type LabTemplateBody = {
 };
 
 const MAX_ERRORS_TEXT = 1000;
+
+/** One JSON object from OTS, passed on as is (the route schemas name the fields). */
+export type Json = Record<string, unknown>;
+
+function list(value: unknown): Json[] {
+    return Array.isArray(value) ? value.filter(isObject) : [];
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -93,58 +101,63 @@ export class VisionLabControl extends VisionControl {
         return VisionControl.check(res);
     }
 
-    private async labJson(path: string, auth: CertAuth, opts: { method?: string; body?: unknown } = {}): Promise<any> {
+    private async labJson(path: string, auth: CertAuth, opts: { method?: string; body?: unknown } = {}): Promise<Json> {
         const res = await VisionLabControl.checkLab(await this.request(`/lab${path}`, auth, opts));
-        return res.json();
+        const body: unknown = await res.json();
+        return isObject(body) ? body : {};
     }
 
-    async templates(auth: CertAuth): Promise<{ templates: any[]; worker_templates: any[] }> {
+    /** OTS answer as the route schema type; the route validates it on the way out. */
+    private async labOut<T>(path: string, auth: CertAuth, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+        return await this.labJson(path, auth, opts) as unknown as T;
+    }
+
+    async labTemplates(auth: CertAuth): Promise<LabTemplatesOut> {
         const body = await this.labJson('/templates', auth);
-        return { templates: Array.isArray(body?.templates) ? body.templates : [],
-            worker_templates: Array.isArray(body?.worker_templates) ? body.worker_templates : [] };
+        return { templates: list(body.templates), worker_templates: list(body.worker_templates) } as unknown as LabTemplatesOut;
     }
 
-    async addTemplate(auth: CertAuth, body: Partial<LabTemplateBody>): Promise<any> {
-        return this.labJson('/templates', auth, { method: 'POST', body });
+    async addLabTemplate(auth: CertAuth, body: Partial<LabTemplateBody>): Promise<LabTemplateOut> {
+        return await this.labOut<LabTemplateOut>('/templates', auth, { method: 'POST', body });
     }
 
-    async patchTemplate(auth: CertAuth, id: string | number, body: Partial<LabTemplateBody>): Promise<any> {
-        return this.labJson(`/templates/${safeNumber(id)}`, auth, { method: 'PATCH', body });
+    async patchLabTemplate(auth: CertAuth, id: string | number, body: Partial<LabTemplateBody>): Promise<LabTemplateOut> {
+        return await this.labOut<LabTemplateOut>(`/templates/${safeNumber(id)}`, auth, { method: 'PATCH', body });
     }
 
-    async deleteTemplate(auth: CertAuth, id: string | number): Promise<any> {
+    async deleteLabTemplate(auth: CertAuth, id: string | number): Promise<Json> {
         return this.labJson(`/templates/${safeNumber(id)}`, auth, { method: 'DELETE' });
     }
 
-    async runs(auth: CertAuth): Promise<{ runs: any[]; notice: any }> {
+    async labRuns(auth: CertAuth): Promise<LabRunsOut> {
         const body = await this.labJson('/runs', auth);
-        return { runs: Array.isArray(body?.runs) ? body.runs : [], notice: body?.notice ?? null };
+        return { runs: list(body.runs), notice: body.notice ?? null } as unknown as LabRunsOut;
     }
 
-    async startRun(auth: CertAuth, body: LabRunBody): Promise<{ runs: any[] }> {
+    async startLabRun(auth: CertAuth, body: LabRunBody): Promise<{ runs: LabRunOut[] }> {
         const out = await this.labJson('/runs', auth, { method: 'POST', body });
-        return { runs: Array.isArray(out?.runs) ? out.runs : [] };
+        return { runs: list(out.runs) as unknown as LabRunOut[] };
     }
 
-    async run(auth: CertAuth, id: string | number): Promise<any> {
-        return this.labJson(`/runs/${safeNumber(id)}`, auth);
+    async labRun(auth: CertAuth, id: string | number): Promise<LabRunOut> {
+        return await this.labOut<LabRunOut>(`/runs/${safeNumber(id)}`, auth);
     }
 
-    async stopRun(auth: CertAuth, id: string | number): Promise<any> {
-        return this.labJson(`/runs/${safeNumber(id)}/stop`, auth, { method: 'POST' });
+    async stopLabRun(auth: CertAuth, id: string | number): Promise<LabRunOut> {
+        return await this.labOut<LabRunOut>(`/runs/${safeNumber(id)}/stop`, auth, { method: 'POST' });
     }
 
-    async frames(auth: CertAuth, id: string | number, fromMs: number, toMs: number): Promise<{ frames: any[] }> {
+    async labFrames(auth: CertAuth, id: string | number, fromMs: number, toMs: number): Promise<LabFramesOut> {
         const lo = Math.max(0, Math.floor(fromMs)), hi = Math.max(0, Math.floor(toMs));
         const body = await this.labJson(`/runs/${safeNumber(id)}/frames?from_ms=${lo}&to_ms=${hi}`, auth);
-        return { frames: Array.isArray(body?.frames) ? body.frames : [] };
+        return { frames: list(body.frames) } as unknown as LabFramesOut;
     }
 
-    async live(auth: CertAuth, id: string | number): Promise<any> {
-        return this.labJson(`/runs/${safeNumber(id)}/live`, auth);
+    async labLive(auth: CertAuth, id: string | number): Promise<LabLiveOut> {
+        return await this.labOut<LabLiveOut>(`/runs/${safeNumber(id)}/live`, auth);
     }
 
-    async compare(auth: CertAuth, a: string | number, b: string | number): Promise<any> {
-        return this.labJson(`/compare?a=${safeNumber(a)}&b=${safeNumber(b)}`, auth);
+    async labCompare(auth: CertAuth, a: string | number, b: string | number): Promise<LabCompareOut> {
+        return await this.labOut<LabCompareOut>(`/compare?a=${safeNumber(a)}&b=${safeNumber(b)}`, auth);
     }
 }
