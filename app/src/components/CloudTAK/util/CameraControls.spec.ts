@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { createI18n } from 'vue-i18n';
@@ -141,5 +141,82 @@ describe('CameraControls', () => {
 
         window.dispatchEvent(new Event('blur'));
         expect(lastSent()[2]).toMatchObject({ action: 'stop' });
+    });
+    it('refused audio command restores the previous state', async () => {
+        const wrapper = mountControls(caps({ audio: true }));
+        await wrapper.find('[data-test="camera-audio"]').trigger('click');
+        const id = lastSent()[2].id;
+
+        deliver({ id, camera: 'cam-uid', result: 'refused', reason: 'brak uprawnień' });
+        await nextTick();
+
+        expect(wrapper.emitted('audio')).toEqual([[true], [false]]);
+        expect(wrapper.find('[data-test="camera-audio"]').attributes('aria-label')).toBe(pl.cameraControl.audioOn);
+    });
+
+    it('audio command that could not be sent restores the previous state', async () => {
+        sendCameraCommand.mockResolvedValueOnce(false);
+        const wrapper = mountControls(caps({ audio: true }));
+        await wrapper.find('[data-test="camera-audio"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('audio')).toEqual([[true], [false]]);
+    });
+
+    it('audio command that throws restores the previous state', async () => {
+        sendCameraCommand.mockRejectedValueOnce(new Error('closed'));
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const wrapper = mountControls(caps({ audio: true }));
+        await wrapper.find('[data-test="camera-audio"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('audio')).toEqual([[true], [false]]);
+    });
+
+    it('accepted audio command keeps the new state', async () => {
+        const wrapper = mountControls(caps({ audio: true }));
+        await wrapper.find('[data-test="camera-audio"]').trigger('click');
+        const id = lastSent()[2].id;
+
+        deliver({ id, camera: 'cam-uid', result: 'ok' });
+        await flushPromises();
+
+        expect(wrapper.emitted('audio')).toEqual([[true]]);
+    });
+
+    it('refused resolution command restores the previous choice', async () => {
+        const wrapper = mountControls(caps({
+            resolution: 'low',
+            resolutions: [{ name: 'low', width: 640, height: 480 }, { name: 'high', width: 1920, height: 1080 }]
+        }));
+        await wrapper.find('select').setValue('high');
+        const id = lastSent()[2].id;
+
+        deliver({ id, camera: 'cam-uid', result: 'refused', reason: 'nieobsługiwane' });
+        await nextTick();
+
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('low');
+    });
+
+    it('resolution command that could not be sent restores the previous choice', async () => {
+        sendCameraCommand.mockResolvedValueOnce(false);
+        const wrapper = mountControls(caps({
+            resolution: 'low',
+            resolutions: [{ name: 'low', width: 640, height: 480 }, { name: 'high', width: 1920, height: 1080 }]
+        }));
+        await wrapper.find('select').setValue('high');
+        await flushPromises();
+
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('low');
+    });
+
+    it('marker state replaces local audio and resolution', async () => {
+        const resolutions = [{ name: 'low', width: 640, height: 480 }, { name: 'high', width: 1920, height: 1080 }];
+        const wrapper = mountControls(caps({ audio: true, resolution: 'low', resolutions }));
+
+        await wrapper.setProps({ capabilities: caps({ audio: true, audioOn: true, resolution: 'high', resolutions }) });
+
+        expect(wrapper.emitted('audio')).toEqual([[true]]);
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('high');
     });
 });

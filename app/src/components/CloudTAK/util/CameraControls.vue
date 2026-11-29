@@ -147,7 +147,7 @@
  * taklab: przyciski sterowania kamerą stacji (wtyczka ATAK) w odtwarzaczu.
  * Kliknięcie to jeden krótki ruch, przytrzymanie powtarza ruchy i kończy się stop.
  */
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
     IconArrowUp,
@@ -195,12 +195,38 @@ let refusalTimer: ReturnType<typeof setTimeout> | undefined;
 // Wyniki może podrobić każdy klient TAK - reagujemy tylko na id wysłane z tego okna
 const ownIds = new Set<string>();
 
-function post(command: Omit<CameraCommand, 'id'>): void {
+// Przełącznik dźwięku i wybór rozdzielczości zmieniają się od razu; gdy telefon
+// odmówi albo polecenie nie wyjdzie, wracają do poprzedniej wartości
+type Undo = () => void;
+const undos = new Map<string, Undo>();
+
+function post(command: Omit<CameraCommand, 'id'>, undo?: Undo): void {
     const full: CameraCommand = { ...command, id: newCommandId() };
     ownIds.add(full.id);
-    sendCameraCommand(mapStore.worker, props.camera, full).catch((err) => {
+    if (undo) undos.set(full.id, undo);
+
+    const failed = () => {
+        ownIds.delete(full.id);
+        takeUndo(full.id)?.();
+    };
+    sendCameraCommand(mapStore.worker, props.camera, full).then((sent) => {
+        if (!sent) failed();
+    }).catch((err) => {
         console.error('Camera command failed:', err);
+        failed();
     });
+}
+
+function takeUndo(id: string): Undo | undefined {
+    const undo = undos.get(id);
+    undos.delete(id);
+    return undo;
+}
+
+function setAudio(on: boolean): void {
+    if (audioOn.value === on) return;
+    audioOn.value = on;
+    emit('audio', on);
 }
 
 function moveCommand(control: Control, duration: number): Omit<CameraCommand, 'id'> {
@@ -253,15 +279,28 @@ function resolutionLabel(name: string): string {
 }
 
 function chooseResolution(name: string): void {
+    const previous = resolution.value;
     resolution.value = name;
-    post({ action: 'resolution', name });
+    post({ action: 'resolution', name }, () => {
+        // Późniejszy wybór operatora wygrywa z cofnięciem starszego polecenia
+        if (resolution.value === name) resolution.value = previous;
+    });
 }
 
 function toggleAudio(): void {
-    audioOn.value = !audioOn.value;
-    post({ action: 'audio', on: audioOn.value });
-    emit('audio', audioOn.value);
+    const previous = audioOn.value;
+    const next = !previous;
+    setAudio(next);
+    post({ action: 'audio', on: next }, () => {
+        if (audioOn.value === next) setAudio(previous);
+    });
 }
+
+// Znacznik kamery mówi, jak jest naprawdę; jego stan zastępuje lokalny
+watch(() => props.capabilities.audioOn, (on) => setAudio(on));
+watch(() => props.capabilities.resolution, (name) => {
+    resolution.value = name;
+});
 
 const channel = new BroadcastChannel('cloudtak');
 
@@ -272,7 +311,9 @@ channel.onmessage = (event: MessageEvent<WorkerMessage>) => {
     const result = msg.body;
     if (!ownIds.has(result.id)) return;
     ownIds.delete(result.id);
+    const undo = takeUndo(result.id);
     if (result.result !== 'refused') return;
+    undo?.();
 
     refusal.value = new Error(result.reason);
     if (refusalTimer) clearTimeout(refusalTimer);

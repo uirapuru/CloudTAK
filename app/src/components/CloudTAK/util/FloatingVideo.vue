@@ -104,7 +104,7 @@ import { useI18n } from 'vue-i18n';
  * with stream metadata and push-to-Video-Wall support.
  */
 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { server, std } from '../../../std.ts';
 import StatusDot from './../../util/StatusDot.vue';
 import VideoLeaseSourceType from './VideoLeaseSourceType.vue';
@@ -177,6 +177,16 @@ onMounted(async () => {
     cameraId.value = camera.id;
     audioOn.value = caps.audioOn;
     cameraCaps.value = caps;
+});
+
+// Nowy stan znacznika (dźwięk, rozdzielczość) trafia do przycisków
+watch(() => {
+    const livePath = video.value.config.livePath;
+    return livePath ? liveVideo.liveCameras.get(livePath)?.metadata : undefined;
+}, (metadata) => {
+    if (!cameraCaps.value || metadata === undefined) return;
+    const caps = cameraCapabilities(metadata);
+    if (caps) cameraCaps.value = caps;
 });
 
 const pushing = ref(false);
