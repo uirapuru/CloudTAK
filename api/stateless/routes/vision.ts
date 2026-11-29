@@ -197,6 +197,35 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         }
     });
 
+    await schema.get('/vision/analyses/:id/plates', {
+        name: 'Video Analysis Plates',
+        group: 'Vision',
+        description: 'One entry per licence plate read in this analysis, with its count, first and last sighting and moments',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({
+            items: Type.Array(Type.Object({
+                id: Type.Integer(),
+                plate: Type.String(),
+                name: NullString,
+                count: Type.Integer(),
+                first_at: Type.String(),
+                last_at: Type.String(),
+                thumb_url: Type.String(),
+                moments: Type.Array(Type.Object({
+                    moment: Type.String(),
+                    at: Type.String(),
+                    sighting_id: Type.Integer(),
+                })),
+            })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json({ items: await control.plates(await auth(req), req.params.id) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
     await schema.get('/vision/analyses/:id/persons/:person/thumb.jpg', {
         name: 'Video Analysis Face Thumbnail',
         group: 'Vision',
@@ -469,8 +498,11 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/vision/alerts', {
         name: 'Video Analysis Alerts',
         group: 'Vision',
-        description: 'Watchlist, motion and count alerts after the given id; without after only the current last_id',
-        query: Type.Object({ after: Type.Optional(Type.String({ pattern: '^[0-9]{1,12}$' })) }),
+        description: 'Watchlist, motion and count alerts after the given id; without after only the current last_id; with analysis only the alerts of that analysis (without after its newest 200)',
+        query: Type.Object({
+            after: Type.Optional(Type.String({ pattern: '^[0-9]{1,12}$' })),
+            analysis: Type.Optional(Type.String({ pattern: '^[0-9]{1,12}$' })),
+        }),
         res: Type.Object({
             alerts: Type.Array(Type.Object({
                 id: Type.Integer(),
@@ -485,7 +517,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         }),
     }, async (req, res) => {
         try {
-            res.json(await control.alerts(await auth(req), req.query.after));
+            res.json(await control.alerts(await auth(req), req.query.after, req.query.analysis));
         } catch (err) {
             Err.respond(err, res);
         }

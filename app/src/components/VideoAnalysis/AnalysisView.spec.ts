@@ -32,7 +32,18 @@ function respond(a: Record<string, unknown>) {
         if (u === '/api/vision/analyses/5/faces') {
             return { items: [{ id: 3, label: 'Osoba 3', count: 2, thumb_url: '/api/vision/analyses/5/persons/3/thumb.jpg', moments: [] }] };
         }
-        if (u.startsWith('/api/vision/alerts')) return { alerts: [], last_id: 0 };
+        if (u === '/api/vision/analyses/5/plates') {
+            return { items: [
+                { id: 7, plate: 'WA12345', name: 'Skoda Jana', count: 2, first_at: '2026-11-29 10:00:05', last_at: '2026-11-29 10:03:00',
+                    thumb_url: '/api/vision/sightings/99/face.jpg', moments: [] },
+                { id: 8, plate: 'GD777', name: null, count: 1, first_at: '2026-11-29 10:01:00', last_at: '2026-11-29 10:01:00',
+                    thumb_url: '', moments: [] },
+            ] };
+        }
+        if (u === '/api/vision/alerts?analysis=5') {
+            return { alerts: [{ id: 4, kind: 'watch_alert', label: 'WA12345', analysis_id: 5, stream: null, at: 12, sighting_id: 99 }], last_id: 9 };
+        }
+        if (u === '/api/vision/alerts?after=9&analysis=5') return { alerts: [], last_id: 9 };
         throw new Error(`unexpected ${u}`);
     });
 }
@@ -88,5 +99,42 @@ describe('AnalysisView', () => {
         expect(img.attributes('src')).toContain('/api/vision/analyses/5/persons/3/thumb.jpg');
         expect(img.attributes('src')).toContain('token=tok');
         expect(wrapper.text()).toContain('#5 Identyfikacja · patrol-3');
+    });
+
+    it('the plates tab lists the plates read in the analysis', async () => {
+        respond(analysis({ template: 'plates' }));
+
+        const wrapper = await mountView();
+        await wrapper.find('[data-testid="analysis-tab-plates"]').trigger('click');
+        await flushPromises();
+
+        const rows = wrapper.findAll('[data-testid="analysis-plate"]');
+        expect(rows).toHaveLength(2);
+        expect(rows[0].text()).toContain('WA12345');
+        expect(rows[0].text()).toContain('Skoda Jana');
+        expect(rows[0].text()).toContain('2026-11-29 10:00:05');
+        expect(rows[0].text()).toContain('2026-11-29 10:03:00');
+        expect(rows[0].find('img').attributes('src')).toContain('/api/vision/sightings/99/face.jpg');
+        expect(rows[0].find('img').attributes('src')).toContain('token=tok');
+        expect(rows[1].find('img').exists()).toBe(false);
+        expect(rows[1].text()).toContain('GD777');
+    });
+
+    it('the alerts tab asks for the alerts of this analysis only', async () => {
+        vi.useFakeTimers();
+        respond(analysis({ state: 'running', template: 'plates', finished_at: null }));
+
+        const wrapper = await mountView();
+        await wrapper.find('[data-testid="analysis-tab-alerts"]').trigger('click');
+        await flushPromises();
+
+        const calls = std.mock.calls.map((c) => c[0]).filter((u) => String(u).startsWith('/api/vision/alerts'));
+        expect(calls).toEqual(['/api/vision/alerts?analysis=5']);
+        expect(wrapper.find('[data-testid="analysis-alerts"]').text()).toContain('WA12345');
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        const later = std.mock.calls.map((c) => c[0]).filter((u) => String(u).startsWith('/api/vision/alerts'));
+        expect(later).toContain('/api/vision/alerts?after=9&analysis=5');
+        expect(wrapper.find('[data-testid="analysis-alerts"]').text()).toContain('WA12345');
     });
 });

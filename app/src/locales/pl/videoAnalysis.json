@@ -59,7 +59,9 @@
     },
     "previewEnded": "Analiza się skończyła. Podgląd na żywo działa tylko w czasie analizy.",
     "noStream": "Nie udało się otworzyć tej transmisji.",
-    "platesSoon": "Odczytanych tablic nie da się jeszcze tu pokazać. Szukane tablice zgłoszą się w zakładce Alarmy.",
+    "noPlates": "Nie odczytano jeszcze żadnej tablicy.",
+    "plateSeen": "Liczba odczytów: {count}",
+    "plateFirstLast": "Pierwsze: {first} · ostatnie: {last}",
     "noObjects": "Nie znaleziono jeszcze żadnego przedmiotu.",
     "confidence": "pewność {pct}%",
     "count": {

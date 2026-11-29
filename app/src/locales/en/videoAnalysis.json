@@ -59,7 +59,9 @@
     },
     "previewEnded": "The analysis has ended. The live preview works only while it runs.",
     "noStream": "Could not open this stream.",
-    "platesSoon": "Read plates cannot be shown here yet. Watched plates are reported in the Alerts tab.",
+    "noPlates": "No plates read yet.",
+    "plateSeen": "Reads: {count}",
+    "plateFirstLast": "First: {first} · last: {last}",
     "noObjects": "No objects found yet.",
     "confidence": "confidence {pct}%",
     "count": {

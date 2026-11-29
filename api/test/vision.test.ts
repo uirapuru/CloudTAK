@@ -4,6 +4,7 @@ import {
     VisionControl,
     normalizeAnalysis,
     normalizeFaces,
+    normalizePlates,
     normalizeNotice,
     normalizeOverlay,
     normalizeSources,
@@ -396,4 +397,44 @@ test('alerts: after goes to OTS as a number, items are normalised', async () => 
     ]);
     await assert.rejects(control.alerts(AUTH, '4&x=1'), (err: { status: number }) => err.status === 400);
     assert.deepEqual(normalizeAlerts({}), { alerts: [], last_id: 0 });
+});
+
+test('normalizePlates moves the crop to the sightings route of CloudTAK and drops foreign addresses', () => {
+    const plates = normalizePlates({ items: [
+        { id: 7, plate: 'WA12345', name: 'Skoda Jana', count: 2, first_at: '2026-11-29 10:00:05', last_at: '2026-11-29 10:03:00',
+            thumb_url: '/api/taklab/vision/sightings/99/face.jpg',
+            moments: [{ moment: '00:41', at: '2026-11-29 10:00:46', sighting_id: 99 }, { moment: 'x', at: 'y', sighting_id: 'bad' }] },
+        { id: 8, plate: 'GD777', name: null, count: 1, first_at: 'a', last_at: 'b', thumb_url: 'http://evil/x.jpg', moments: [] },
+        { id: 'bad' },
+        { id: 9, plate: 'KR1', name: null, count: 1, first_at: 'a', last_at: 'b', thumb_url: '/api/taklab/vision/sightings/99/frame.jpg', moments: [] },
+    ] });
+    assert.equal(plates.length, 3);
+    assert.deepEqual(plates[0], {
+        id: 7, plate: 'WA12345', name: 'Skoda Jana', count: 2,
+        first_at: '2026-11-29 10:00:05', last_at: '2026-11-29 10:03:00',
+        thumb_url: '/api/vision/sightings/99/face.jpg',
+        moments: [{ moment: '00:41', at: '2026-11-29 10:00:46', sighting_id: 99 }],
+    });
+    assert.equal(plates[1].name, null);
+    assert.equal(plates[1].thumb_url, '');
+    assert.equal(plates[2].thumb_url, '');
+    assert.deepEqual(normalizePlates(null), []);
+});
+
+test('plates calls the analysis path', async () => {
+    const { control, seen } = fake(() => json({ items: [] }));
+    assert.deepEqual(await control.plates(AUTH, '12'), []);
+    assert.deepEqual(seen.map((s) => s.url), ['https://public-ots:8443/api/taklab/vision/analyses/12/plates']);
+});
+
+test('alerts: analysis goes to OTS as a number next to after', async () => {
+    const { control, seen } = fake(() => json({ alerts: [], last_id: 3 }));
+    await control.alerts(AUTH, undefined, '12');
+    await control.alerts(AUTH, '4', '12');
+    assert.deepEqual(seen.map((s) => s.url), [
+        'https://public-ots:8443/api/taklab/vision/alerts?analysis=12',
+        'https://public-ots:8443/api/taklab/vision/alerts?after=4&analysis=12',
+    ]);
+    await assert.rejects(control.alerts(AUTH, '4', '12&x=1'), (err: { status: number }) => err.status === 400);
+    await assert.rejects(control.alerts(AUTH, undefined, 'abc'), (err: { status: number }) => err.status === 400);
 });

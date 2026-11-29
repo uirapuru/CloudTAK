@@ -140,6 +140,19 @@ export type AnalysisFace = {
     moments: FaceMoment[];
 };
 
+export type AnalysisPlate = {
+    id: number;
+    plate: string;
+    name: string | null;
+    count: number;
+    /** Warsaw-formatted time strings from the service. */
+    first_at: string;
+    last_at: string;
+    /** CloudTAK path of the plate crop; the browser adds its token. */
+    thumb_url: string;
+    moments: FaceMoment[];
+};
+
 export type AnalysisChoice = (
     | { source: 'live'; path: string }
     | { source: 'recording'; recording_id: string }
@@ -325,6 +338,37 @@ export function normalizeFaces(body: unknown): AnalysisFace[] {
             label: str(f.label),
             count: int(f.count) ?? 0,
             thumb_url: match ? `/api/vision/analyses/${match[1]}/persons/${match[2]}/thumb.jpg` : '',
+            moments,
+        });
+    }
+    return out;
+}
+
+const OTS_SIGHTING_FACE = /^\/api\/taklab\/vision\/sightings\/([0-9]{1,9})\/face\.jpg$/;
+
+export function normalizePlates(body: unknown): AnalysisPlate[] {
+    const out: AnalysisPlate[] = [];
+    for (const raw of items(body)) {
+        const p = plainObject(raw);
+        const id = int(p.id);
+        if (id === null) continue;
+        // The crop goes through this proxy; any other address from OTS is dropped.
+        const match = OTS_SIGHTING_FACE.exec(str(p.thumb_url));
+        const moments: FaceMoment[] = [];
+        for (const m of Array.isArray(p.moments) ? p.moments : []) {
+            const mm = plainObject(m);
+            const sighting = int(mm.sighting_id);
+            if (sighting === null) continue;
+            moments.push({ moment: str(mm.moment), at: str(mm.at), sighting_id: sighting });
+        }
+        out.push({
+            id,
+            plate: str(p.plate),
+            name: strOrNull(p.name),
+            count: int(p.count) ?? 0,
+            first_at: str(p.first_at),
+            last_at: str(p.last_at),
+            thumb_url: match ? `/api/vision/sightings/${match[1]}/face.jpg` : '',
             moments,
         });
     }
@@ -615,6 +659,11 @@ export class VisionControl {
         return normalizeFaces(await res.json());
     }
 
+    async plates(auth: CertAuth, id: string | number): Promise<AnalysisPlate[]> {
+        const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/plates`, auth));
+        return normalizePlates(await res.json());
+    }
+
     async templates(auth: CertAuth): Promise<{ templates: TemplateInfo[] }> {
         const res = await VisionControl.check(await this.request('/templates', auth));
         return { templates: normalizeTemplates(await res.json()) };
@@ -695,12 +744,17 @@ export class VisionControl {
         await this.pipeJpeg(`/watchlist/${safeNumber(id)}/thumb.jpg`, auth, res);
     }
 
-    async alerts(auth: CertAuth, after?: string | number): Promise<{ alerts: Alert[]; last_id: number }> {
-        let query = '';
+    async alerts(auth: CertAuth, after?: string | number, analysis?: string | number): Promise<{ alerts: Alert[]; last_id: number }> {
+        const params: string[] = [];
         if (after !== undefined) {
             if (!/^[0-9]{1,12}$/.test(String(after))) throw new Err(400, null, 'Parametr after musi być liczbą');
-            query = `?after=${String(after)}`;
+            params.push(`after=${String(after)}`);
         }
+        if (analysis !== undefined) {
+            if (!/^[0-9]{1,12}$/.test(String(analysis))) throw new Err(400, null, 'Parametr analysis musi być liczbą');
+            params.push(`analysis=${String(analysis)}`);
+        }
+        const query = params.length ? `?${params.join('&')}` : '';
         const res = await VisionControl.check(await this.request(`/alerts${query}`, auth));
         return normalizeAlerts(await res.json());
     }

@@ -54,6 +54,19 @@ export type AnalysisFace = {
     moments: FaceMoment[];
 };
 
+export type AnalysisPlate = {
+    id: number;
+    plate: string;
+    name: string | null;
+    count: number;
+    /** Warsaw-formatted time strings from the service. */
+    first_at: string;
+    last_at: string;
+    /** CloudTAK path of the plate crop (empty when none); the browser adds its token. */
+    thumb_url: string;
+    moments: FaceMoment[];
+};
+
 export type AnalysisChoice = (
     | { source: 'live'; path: string }
     | { source: 'recording'; recording_id: string }
@@ -362,6 +375,11 @@ export async function getMotions(id: number): Promise<AnalysisMotion[]> {
     return Array.isArray(body.items) ? body.items : [];
 }
 
+export async function getPlates(id: number): Promise<AnalysisPlate[]> {
+    const body = await std(`/api/vision/analyses/${id}/plates`) as { items?: AnalysisPlate[] };
+    return Array.isArray(body.items) ? body.items : [];
+}
+
 export type VisionAlert = {
     id: number;
     kind: string;
@@ -372,9 +390,13 @@ export type VisionAlert = {
     sighting_id: number | null;
 };
 
-/** Alerts (watchlist, motion, count) newer than `after`; 0 gives every alert the service keeps. */
-export async function getAlerts(after: number): Promise<{ alerts: VisionAlert[]; last_id: number }> {
-    const body = await std(`/api/vision/alerts?after=${Math.max(0, Math.floor(after))}`) as { alerts?: VisionAlert[]; last_id?: number };
+/**
+ * Alerts of one analysis (watchlist, motion, count). Without `after` the service gives the
+ * newest ones of that analysis; with it only those newer than `after`.
+ */
+export async function getAlerts(analysis: number, after: number | null): Promise<{ alerts: VisionAlert[]; last_id: number }> {
+    const query = after === null ? '' : `after=${Math.max(0, Math.floor(after))}&`;
+    const body = await std(`/api/vision/alerts?${query}analysis=${Math.floor(analysis)}`) as { alerts?: VisionAlert[]; last_id?: number };
     return {
         alerts: Array.isArray(body.alerts) ? body.alerts : [],
         last_id: typeof body.last_id === 'number' ? body.last_id : 0,

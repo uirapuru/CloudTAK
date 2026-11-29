@@ -42,9 +42,9 @@
 
 <script setup lang='ts'>
 /**
- * taklab: alerts raised by this analysis (watchlist, motion, counter). The alert
- * feed is environment-wide and read in pages from a cursor; each refresh reads
- * only what came after the last page and keeps the alerts of this analysis.
+ * taklab: alerts raised by this analysis (watchlist, motion, counter). The service filters
+ * them by analysis: the first read gives the newest ones, each refresh adds only what came
+ * after the last read.
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -65,26 +65,21 @@ const props = defineProps<{
 
 const { t, te, locale } = useI18n();
 
-/** Pages read per refresh, so a long feed cannot keep the tab busy. */
-const MAX_PAGES = 20;
-
-let cursor = 0;
+/** Newest alert id seen (null before the first read) and the alerts read so far. */
+let cursor: number | null = null;
 const mine: VisionAlert[] = [];
-/** One read of the feed at a time: a refresh during a read shares it instead of moving the cursor twice. */
+/** One read at a time: a refresh during a read shares it instead of moving the cursor twice. */
 let reading: Promise<VisionAlert[]> | null = null;
 
-async function readFeed(id: number): Promise<VisionAlert[]> {
-    for (let page = 0; page < MAX_PAGES; page++) {
-        const body = await getAlerts(cursor);
-        if (!body.alerts.length || body.last_id <= cursor) break;
-        cursor = body.last_id;
-        mine.push(...body.alerts.filter((a) => a.analysis_id === id));
-    }
+async function readNew(id: number): Promise<VisionAlert[]> {
+    const body = await getAlerts(id, cursor);
+    mine.push(...body.alerts);
+    if (body.last_id > (cursor ?? 0) || cursor === null) cursor = body.last_id;
     return [...mine];
 }
 
 function load(id: number): Promise<VisionAlert[]> {
-    reading ??= readFeed(id).finally(() => { reading = null; });
+    reading ??= readNew(id).finally(() => { reading = null; });
     return reading;
 }
 
