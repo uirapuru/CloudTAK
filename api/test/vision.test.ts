@@ -96,12 +96,12 @@ test('safeNumber refuses anything but digits', () => {
 });
 
 test('status: enabled only when OTS says so; refusals and errors read as disabled', async () => {
-    assert.deepEqual(await fake(() => json({ enabled: true })).control.status(AUTH), { enabled: true });
-    assert.deepEqual(await fake(() => json({ enabled: false })).control.status(AUTH), { enabled: false });
-    assert.deepEqual(await fake(() => json({ error: 'x' }, 403)).control.status(AUTH), { enabled: false });
-    assert.deepEqual(await fake(() => json({}, 404)).control.status(AUTH), { enabled: false });
+    assert.deepEqual(await fake(() => json({ enabled: true })).control.status(AUTH), { enabled: true, lab: false });
+    assert.deepEqual(await fake(() => json({ enabled: false })).control.status(AUTH), { enabled: false, lab: false });
+    assert.deepEqual(await fake(() => json({ error: 'x' }, 403)).control.status(AUTH), { enabled: false, lab: false });
+    assert.deepEqual(await fake(() => json({}, 404)).control.status(AUTH), { enabled: false, lab: false });
     const broken = fake(() => { throw new Error('ECONNREFUSED'); });
-    assert.deepEqual(await broken.control.status(AUTH), { enabled: false });
+    assert.deepEqual(await broken.control.status(AUTH), { enabled: false, lab: false });
 });
 
 test('start sends only the choice to OTS and returns the analysis', async () => {
@@ -136,7 +136,7 @@ test('stop and faces call the analysis paths', async () => {
 
 test('no OTS address: analysis is reported as not enabled', async () => {
     const control = new VisionControl(() => null);
-    assert.deepEqual(await control.status(AUTH), { enabled: false });
+    assert.deepEqual(await control.status(AUTH), { enabled: false, lab: false });
     await assert.rejects(control.list(AUTH), (err: { status: number }) => err.status === 404);
 });
 

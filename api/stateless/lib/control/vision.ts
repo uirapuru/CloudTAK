@@ -563,7 +563,7 @@ export class VisionControl {
         return `${base}/api/taklab/vision`;
     }
 
-    private async request(path: string, auth: CertAuth, opts: { method?: string; body?: unknown; accept?: string; raw?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Response> {
+    protected async request(path: string, auth: CertAuth, opts: { method?: string; body?: unknown; accept?: string; raw?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Response> {
         const headers: Record<string, string> = { Accept: opts.accept || 'application/json' };
         let body: string | Uint8Array | undefined;
         if (opts.raw !== undefined) {
@@ -610,20 +610,24 @@ export class VisionControl {
         throw new Err(502, null, `Serwer TAK odpowiedział ${status}`);
     }
 
-    /** enabled=false for anyone who cannot use it: feature off, not an administrator, older OTS. */
-    async status(auth: CertAuth): Promise<{ enabled: boolean }> {
+    /**
+     * enabled=false for anyone who cannot use it: feature off, not an administrator, older OTS.
+     * lab=true only when OTS says the vision lab is on for this environment (taklab, 2026-11-29).
+     */
+    async status(auth: CertAuth): Promise<{ enabled: boolean; lab: boolean }> {
         let res: Response;
         try {
             res = await this.request('/status', auth);
         } catch {
-            return { enabled: false };
+            return { enabled: false, lab: false };
         }
         if (!res.ok) {
             await res.body?.cancel().catch(() => undefined);
-            return { enabled: false };
+            return { enabled: false, lab: false };
         }
-        const body = await res.json().catch(() => null) as { enabled?: unknown } | null;
-        return { enabled: body?.enabled === true };
+        const body = await res.json().catch(() => null) as { enabled?: unknown; lab?: unknown } | null;
+        const enabled = body?.enabled === true;
+        return { enabled, lab: enabled && body?.lab === true };
     }
 
     async sources(auth: CertAuth): Promise<{ live: LiveSource[]; recordings: RecordingSource[] }> {
