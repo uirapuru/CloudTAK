@@ -4,7 +4,7 @@
  */
 import { ref, shallowRef, onMounted } from 'vue';
 import {
-    type WatchEntry, type WatchKind, addWatch, deleteWatch, listWatchlist,
+    type WatchEntry, type WatchKind, addWatch, deleteWatch, listWatchlist, normalisePlate, watchKey,
 } from '../../base/video-analysis.ts';
 
 export function watchValue(entry: WatchEntry): string | number | null {
@@ -28,7 +28,8 @@ export function useWatchlist() {
     }
 
     function find(kind: WatchKind, value: string | number): WatchEntry | null {
-        return items.value.find((e) => e.kind === kind && watchValue(e) === value) ?? null;
+        const key = watchKey(kind, value);
+        return items.value.find((e) => e.kind === kind && watchKey(kind, watchValue(e)) === key) ?? null;
     }
 
     /** Watched -> delete the entry, not watched -> create it. */
@@ -41,7 +42,7 @@ export function useWatchlist() {
                 items.value = items.value.filter((e) => e.id !== existing.id);
             } else {
                 const key = kind === 'person' ? 'person_id' : kind === 'plate' ? 'plate' : 'word';
-                const created = await addWatch({ kind, [key]: value, label });
+                const created = await addWatch({ kind, [key]: kind === 'plate' ? normalisePlate(String(value)) : value, label });
                 items.value = [...items.value.filter((e) => e.id !== created.id), created];
             }
             error.value = undefined;

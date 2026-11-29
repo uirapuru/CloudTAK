@@ -45,7 +45,6 @@
     "openAnalysis": "Open that analysis",
     "close": "Close",
     "pick": "Pick an analysis from the list or start a new one.",
-    "soon": "Coming soon.",
     "watchlist": "Watchlist",
     "headLive": "#{id} {template} · {label} (live)",
     "headRecording": "#{id} {template} · {label} (recording)",

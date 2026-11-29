@@ -448,6 +448,24 @@ export type WatchEntry = {
 /** Largest photo the service takes for a watched person. */
 export const WATCH_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
+/** Plate as the service stores it: letters and digits only, upper case (normalise_plate). */
+export function normalisePlate(text: string): string {
+    return text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Object word as the service compares it: trimmed, lower case. */
+export function normaliseWord(text: string): string {
+    return text.trim().toLowerCase();
+}
+
+/** One comparable form of a watched value, whatever its kind. */
+export function watchKey(kind: WatchKind, value: string | number | null): string | number | null {
+    if (value === null) return null;
+    if (kind === 'plate') return normalisePlate(String(value));
+    if (kind === 'object') return normaliseWord(String(value));
+    return value;
+}
+
 export async function listWatchlist(): Promise<WatchEntry[]> {
     const body = await std('/api/vision/watchlist') as { items?: WatchEntry[] };
     return Array.isArray(body.items) ? body.items : [];

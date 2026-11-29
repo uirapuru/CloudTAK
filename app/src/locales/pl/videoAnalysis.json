@@ -45,7 +45,6 @@
     "openAnalysis": "Otwórz tamtą analizę",
     "close": "Zamknij",
     "pick": "Wybierz analizę z listy albo uruchom nową.",
-    "soon": "W przygotowaniu.",
     "watchlist": "Lista szukanych",
     "headLive": "#{id} {template} · {label} (na żywo)",
     "headRecording": "#{id} {template} · {label} (nagranie)",

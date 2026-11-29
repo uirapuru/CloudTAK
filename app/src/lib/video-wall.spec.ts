@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openAnalysis, openNewAnalysis } from './video-wall.ts';
+import { openAnalysis, openNewAnalysis, openNotificationUrl } from './video-wall.ts';
 
 describe('analysis tab', () => {
     afterEach(() => {
@@ -15,6 +15,19 @@ describe('analysis tab', () => {
         expect(open).toHaveBeenCalledTimes(2);
         expect(open.mock.calls[0]).toEqual(['/analysis/5', 'cloudtak-analysis']);
         expect(open.mock.calls[1]).toEqual(['/analysis/9', 'cloudtak-analysis']);
+    });
+
+    it('openNotificationUrl sends analysis links to the analysis tab and the rest to the router', () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue(null);
+        const push = vi.fn();
+
+        openNotificationUrl('/analysis/5', push);
+        expect(open).toHaveBeenCalledWith('/analysis/5', 'cloudtak-analysis');
+        expect(push).not.toHaveBeenCalled();
+
+        openNotificationUrl('/menu/videos', push);
+        expect(push).toHaveBeenCalledWith('/menu/videos');
+        expect(open).toHaveBeenCalledTimes(1);
     });
 
     it('openNewAnalysis opens the wizard with the source and template', () => {

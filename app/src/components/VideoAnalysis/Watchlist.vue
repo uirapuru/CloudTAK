@@ -174,7 +174,7 @@ import { TablerAlert, TablerIconButton, TablerLoading } from '@tak-ps/vue-tabler
 import { IconTrash } from '@tabler/icons-vue';
 import { getRuntimeToken } from '../../std.ts';
 import {
-    type WatchEntry, WATCH_PHOTO_MAX_BYTES, addWatch, addWatchPhoto, deleteWatch, listWatchlist, patchWatch, watchThumbSrc,
+    type WatchEntry, WATCH_PHOTO_MAX_BYTES, addWatch, addWatchPhoto, deleteWatch, listWatchlist, normalisePlate, patchWatch, watchThumbSrc,
 } from '../../base/video-analysis.ts';
 
 const { t } = useI18n();
@@ -272,7 +272,7 @@ async function submitPhoto(): Promise<void> {
 }
 
 async function submitPlate(): Promise<void> {
-    const value = plate.value.replace(/\s+/g, '').toUpperCase();
+    const value = normalisePlate(plate.value);
     if (!value) return;
     await run(async () => {
         addToList(await addWatch({ kind: 'plate', plate: value }));
