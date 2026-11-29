@@ -120,6 +120,7 @@
             <!-- taklab: live video badge, toasts, camera frustums -->
             <LiveVideoLayer />
             <LiveVideoToasts />
+            <VisionAlertsLayer />
             <div
                 v-if='mode === "Default"'
                 class='position-absolute start-50 translate-middle-x live-video-badge-slot'
@@ -374,6 +375,7 @@ import PttButton from './PttButton.vue';
 import LiveVideoBadge from './util/LiveVideoBadge.vue';
 import LiveVideoLayer from './util/LiveVideoLayer.vue';
 import LiveVideoToasts from './util/LiveVideoToasts.vue';
+import VisionAlertsLayer from './util/VisionAlertsLayer.vue';
 import {useRoute, useRouter } from 'vue-router';
 import Navigating from './Navigating.vue';
 import TopBar from './TopBar.vue';

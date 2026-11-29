@@ -1,6 +1,14 @@
 import * as VueRouter from 'vue-router'
 import MenuSettings from './components/CloudTAK/Menu/MenuSettings.vue'
 import Login from './components/Login.vue'
+import { analysisPath } from './base/video-analysis.ts'
+
+// taklab: video analysis moved to its own page (/analysis); old links go there.
+const toAnalysisScreen: VueRouter.NavigationGuardWithThis<undefined> = (to) => {
+    window.location.assign(analysisPath(to.params.id));
+    return false;
+};
+const Nothing = { render: () => null };
 
 const router = VueRouter.createRouter({
     history: VueRouter.createWebHistory(),
@@ -256,11 +264,13 @@ const router = VueRouter.createRouter({
                 },{
                     path: 'video-analysis',
                     name: 'home-menu-video-analysis',
-                    component: () => import('./components/CloudTAK/Menu/MenuVideoAnalysis.vue')
+                    beforeEnter: toAnalysisScreen,
+                    component: Nothing
                 },{
                     path: 'video-analysis/:id',
                     name: 'home-menu-video-analysis-view',
-                    component: () => import('./components/CloudTAK/Menu/MenuVideoAnalysisView.vue')
+                    beforeEnter: toAnalysisScreen,
+                    component: Nothing
                 },{
                     path: 'report',
                     name: 'home-menu-report',

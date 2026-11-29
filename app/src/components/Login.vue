@@ -374,6 +374,7 @@ import { getCurrentEntryBuildId } from '../utils/service-worker.ts';
 import { useRouter, useRoute } from 'vue-router'
 import { server } from '../std.ts';
 import { useAppStore } from '../stores/app.ts';
+import { navigateAfterLogin as redirectAfterLogin } from '../utils/standalone-pages.ts';
 import {
     TablerBadge,
     TablerLoading,
@@ -728,31 +729,8 @@ async function completePasskeyLogin(credential: AuthenticationResponseJSON) {
 function navigateAfterLogin() {
     emit('login');
 
-    if (route.query.redirect && !String(route.query.redirect).includes('/login')) {
-        const redirectPath = String(route.query.redirect);
-        const resolved = router.resolve(redirectPath);
-
-        const isSafeRedirect = (() => {
-            try {
-                const url = new URL(redirectPath, window.location.origin);
-                const isSameOrigin = url.origin === window.location.origin;
-                const isHttpProtocol = url.protocol === 'http:' || url.protocol === 'https:';
-                return isSameOrigin && isHttpProtocol;
-            } catch {
-                return false;
-            }
-        })();
-
-        if (resolved.matched.length > 0) {
-            router.replace(redirectPath);
-        } else if (isSafeRedirect) {
-            window.location.href = redirectPath;
-        } else {
-            router.replace("/");
-        }
-    } else {
-        router.replace("/");
-    }
+    const redirect = route.query.redirect ? String(route.query.redirect) : undefined;
+    redirectAfterLogin(redirect, router);
 }
 
 async function renewCertificate() {

@@ -18,7 +18,7 @@ import { readRecordingRef, applyRecordingRef } from '../common/taklab-recording-
 
 const AUTH = { cert: 'CERT-alfa', key: 'KEY-alfa' };
 
-type Seen = { url: string; method: string; headers: Record<string, string>; body?: string; auth: typeof AUTH };
+type Seen = { url: string; method: string; headers: Record<string, string>; body?: string | Uint8Array; auth: typeof AUTH };
 
 function fake(routes: (s: Seen) => Response): { control: RecordingsControl; seen: Seen[] } {
     const seen: Seen[] = [];

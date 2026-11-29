@@ -37,13 +37,15 @@ import type { Profile } from '../../types.ts';
 import { isNativePlatform } from '../../utils/capacitor.ts';
 import { reportEnabled } from '../../base/report.ts';
 import { aiChatEnabled } from '../../base/ai-chat.ts';
-import { videoAnalysisEnabled } from '../../base/video-analysis.ts';
+import { ANALYSIS_PATH, ANALYSIS_WINDOW, videoAnalysisEnabled } from '../../base/video-analysis.ts';
 
 export type MenuItemConfig = {
     key: string;
     label: string;
     route: string;
     routeExternal?: boolean;
+    /** taklab: browser tab name for an external route, so the same tab is reused. */
+    routeWindow?: string;
     tooltip: string;
     description?: string;
     icon: Component;
@@ -310,12 +312,14 @@ export default class MenuManager {
                 requiresOtsAdmin: true,
             },
             {
-                // taklab: analiza wideo na żądanie (twarze z transmisji albo nagrania), jak w panelu OTS
+                // taklab: analiza wideo na żądanie na osobnym ekranie (/analysis), jedna karta przeglądarki
                 key: 'video-analysis',
                 label: 'Analiza wideo',
-                route: '/menu/video-analysis',
+                route: ANALYSIS_PATH,
+                routeExternal: true,
+                routeWindow: ANALYSIS_WINDOW,
                 tooltip: 'Analiza wideo',
-                description: 'Rozpoznawanie twarzy w transmisji albo nagraniu',
+                description: 'Twarze, tablice, liczenie i ruch w transmisji albo nagraniu',
                 icon: IconFaceId,
                 requiresVideoAnalysis: true,
             },

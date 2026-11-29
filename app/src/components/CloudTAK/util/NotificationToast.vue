@@ -55,6 +55,7 @@ import { useI18n } from 'vue-i18n';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import TAKNotification from '../../../base/notification.ts';
+import { openNotificationUrl } from '../../../lib/video-wall.ts';
 import NotificationIcon from './NotificationIcon.vue';
 import { useMapStore } from '../../../stores/map.ts';
 import timediff from '../../../timediff.ts';
@@ -97,7 +98,7 @@ onUnmounted(() => {
 
 function navigateTo() {
     if (notification.value?.url) {
-        router.push(notification.value.url);
+        openNotificationUrl(notification.value.url, (u) => router.push(u));
         emit('close');
     }
 }

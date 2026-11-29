@@ -87,7 +87,7 @@ export type RecordingQuery = {
 /** Transport to OTS: one HTTPS request with the caller's client certificate. */
 export type OtsTransport = (
     url: string,
-    init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal },
+    init: { method: string; headers: Record<string, string>; body?: string | Uint8Array; signal: AbortSignal },
     auth: CertAuth,
 ) => Promise<Response>;
 

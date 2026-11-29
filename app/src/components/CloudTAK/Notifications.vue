@@ -94,7 +94,7 @@
                 :key='n.id'
                 class='list-group-item cursor-pointer cloudtak-hover'
                 data-toggle='collapse'
-                @click='router.push(n.url)'
+                @click='openNotificationUrl(n.url, (u) => router.push(u))'
             >
                 <div class='d-flex align-items-center'>
                     <div class='me-2'>
@@ -142,6 +142,7 @@ import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useObservable } from '@vueuse/rxjs';
 import TAKNotification, { NotificationType } from '../../base/notification.ts';
+import { openNotificationUrl } from '../../lib/video-wall.ts';
 import NotificationIcon from './util/NotificationIcon.vue';
 import timeDiff from '../../timediff.ts';
 import {

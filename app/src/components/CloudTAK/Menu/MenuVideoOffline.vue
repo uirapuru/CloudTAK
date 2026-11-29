@@ -108,7 +108,6 @@
                         <TablerIconButton
                             v-if='canAnalyse && rec.kind === "video"'
                             :title='t("videoAnalysis.analyseRecording")'
-                            :disabled='analysing === rec.id'
                             @click='analyse(rec)'
                         >
                             <IconFaceId
@@ -173,7 +172,8 @@ import MenuTemplate from '../util/MenuTemplate.vue';
 import StandardItem from '../util/StandardItem.vue';
 import { std, stdurl, downloadUrl, getRuntimeToken } from '../../../std.ts';
 import { useLiveVideoStore } from '../../../stores/live-video.ts';
-import { startAnalysis, videoAnalysisEnabled } from '../../../base/video-analysis.ts';
+import { videoAnalysisEnabled } from '../../../base/video-analysis.ts';
+import { openNewAnalysis } from '../../../lib/video-wall.ts';
 import { displayName, formatDuration, formatSize, type Recording, type RecordingList } from './recordings.ts';
 
 const { t, locale } = useI18n();
@@ -272,20 +272,11 @@ function when(iso: string): string {
     return d.toLocaleString(tag, { dateStyle: 'short', timeStyle: 'short' });
 }
 
-// taklab: start a video analysis of one recording and open it (OTS administrator with analysis on).
+// taklab: analyse one recording in the wizard of the analysis tab (OTS administrator with analysis on).
 const canAnalyse = ref(false);
-const analysing = ref<string | null>(null);
 videoAnalysisEnabled().then((enabled) => { canAnalyse.value = enabled; });
 
-async function analyse(rec: Recording): Promise<void> {
-    analysing.value = rec.id;
-    try {
-        const a = await startAnalysis({ source: 'recording', recording_id: rec.id });
-        await router.push(`/menu/video-analysis/${a.id}`);
-    } catch (err) {
-        error.value = err instanceof Error ? err : new Error(String(err));
-    } finally {
-        analysing.value = null;
-    }
+function analyse(rec: Recording): void {
+    openNewAnalysis({ recording_id: rec.id });
 }
 </script>

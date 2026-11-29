@@ -4,7 +4,7 @@ import Err from '@openaddresses/batch-error';
 import Auth from '../../common/auth.js';
 import { authenticatedProfile } from '../../common/control/profile.js';
 import type ConfigStateless from '../config.js';
-import { VisionControl, choiceBody } from '../lib/control/vision.js';
+import { VisionControl, choiceBody, readRawBody } from '../lib/control/vision.js';
 
 const Num = Type.String({ pattern: '^[0-9]{1,9}$' });
 
@@ -30,6 +30,29 @@ const Analysis = Type.Object({
     elapsed_s: NullNumber,
     persons: Type.Integer(),
     error: NullString,
+    template: Type.String(),
+    template_label: Type.String(),
+    params: Type.Record(Type.String(), Type.Any()),
+});
+
+const InOut = Type.Object({ in: Type.Integer(), out: Type.Integer() });
+const ClassCounts = { person: InOut, vehicle: InOut };
+
+const WatchEntry = Type.Object({
+    id: Type.Integer(),
+    kind: Type.Union([Type.Literal('person'), Type.Literal('plate'), Type.Literal('object')]),
+    label: Type.String(),
+    person_id: Type.Union([Type.Null(), Type.Integer()]),
+    plate: NullString,
+    word: NullString,
+    enabled: Type.Boolean(),
+    created_by: Type.String(),
+    created_at: Type.String(),
+    photo: Type.Union([Type.Null(), Type.Object({
+        state: Type.Union([Type.Literal('pending'), Type.Literal('done'), Type.Literal('error')]),
+        error: NullString,
+    })]),
+    thumb_url: NullString,
 });
 
 const Notice = Type.Union([Type.Null(), Type.Object({
@@ -109,6 +132,8 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             source: Type.Union([Type.Literal('live'), Type.Literal('recording')]),
             path: Type.Optional(Type.String({ maxLength: 256 })),
             recording_id: Type.Optional(Type.String({ maxLength: 64 })),
+            template: Type.Optional(Type.String({ maxLength: 64 })),
+            params: Type.Optional(Type.Record(Type.String(), Type.Any())),
         }),
         res: Analysis,
     }, async (req, res) => {
@@ -172,6 +197,35 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         }
     });
 
+    await schema.get('/vision/analyses/:id/plates', {
+        name: 'Video Analysis Plates',
+        group: 'Vision',
+        description: 'One entry per licence plate read in this analysis, with its count, first and last sighting and moments',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({
+            items: Type.Array(Type.Object({
+                id: Type.Integer(),
+                plate: Type.String(),
+                name: NullString,
+                count: Type.Integer(),
+                first_at: Type.String(),
+                last_at: Type.String(),
+                thumb_url: Type.String(),
+                moments: Type.Array(Type.Object({
+                    moment: Type.String(),
+                    at: Type.String(),
+                    sighting_id: Type.Integer(),
+                })),
+            })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json({ items: await control.plates(await auth(req), req.params.id) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
     await schema.get('/vision/analyses/:id/persons/:person/thumb.jpg', {
         name: 'Video Analysis Face Thumbnail',
         group: 'Vision',
@@ -230,6 +284,241 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         try {
             const image = req.params.image === 'face.jpg' ? 'face' : 'frame';
             await control.sightingImage(await auth(req), req.params.id, image, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/templates', {
+        name: 'Video Analysis Templates',
+        group: 'Vision',
+        description: 'Analysis templates (what to look for) with the parameters each one takes; OTS administrators only',
+        res: Type.Object({
+            templates: Type.Array(Type.Object({
+                key: Type.String(),
+                label: Type.String(),
+                hint: Type.String(),
+                params: Type.Record(Type.String(), Type.Any()),
+            })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json(await control.templates(await auth(req)));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/analyses/:id/objects', {
+        name: 'Video Analysis Objects',
+        group: 'Vision',
+        description: 'Objects found by words, one entry per track with the most confident reading',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({
+            items: Type.Array(Type.Object({
+                id: Type.Integer(),
+                word: Type.String(),
+                confidence: NullNumber,
+                at: NullNumber,
+                crop_url: Type.String(),
+                frame_url: Type.String(),
+            })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json({ items: await control.objects(await auth(req), req.params.id) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/analyses/:id/counts', {
+        name: 'Video Analysis Counts',
+        group: 'Vision',
+        description: 'People and vehicles that crossed the counting line: totals and a series over time',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({
+            total: Type.Object(ClassCounts),
+            series: Type.Array(Type.Object({ at: Type.Number(), ...ClassCounts })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json(await control.counts(await auth(req), req.params.id));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/analyses/:id/motions', {
+        name: 'Video Analysis Motions',
+        group: 'Vision',
+        description: 'Motion events, oldest first (last 200)',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({
+            items: Type.Array(Type.Object({
+                id: Type.Integer(),
+                at: NullNumber,
+                box: Type.Union([Type.Null(), Type.Array(Type.Number())]),
+                frame_url: Type.String(),
+            })),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json({ items: await control.motions(await auth(req), req.params.id) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/objects/:id/:image', {
+        name: 'Video Analysis Object Image',
+        group: 'Vision',
+        description: 'Crop (crop.jpg) or whole frame (frame.jpg) of one found object',
+        params: Type.Object({ id: Num, image: Type.Union([Type.Literal('crop.jpg'), Type.Literal('frame.jpg')]) }),
+        query: Type.Object({ token: Type.Optional(Type.String()) }),
+        security: Auth.security({ token: true }),
+    }, async (req, res) => {
+        try {
+            const image = req.params.image === 'crop.jpg' ? 'crop' : 'frame';
+            await control.objectImage(await auth(req), req.params.id, image, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/motions/:id/frame.jpg', {
+        name: 'Video Analysis Motion Frame',
+        group: 'Vision',
+        params: Type.Object({ id: Num }),
+        query: Type.Object({ token: Type.Optional(Type.String()) }),
+        security: Auth.security({ token: true }),
+    }, async (req, res) => {
+        try {
+            await control.motionFrame(await auth(req), req.params.id, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/watchlist', {
+        name: 'Video Analysis Watchlist',
+        group: 'Vision',
+        description: 'People, plates and objects that raise an alert when seen; OTS administrators only',
+        res: Type.Object({ items: Type.Array(WatchEntry) }),
+    }, async (req, res) => {
+        try {
+            res.json({ items: await control.watchlist(await auth(req)) });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.post('/vision/watchlist', {
+        name: 'Add Watchlist Entry',
+        group: 'Vision',
+        description: 'Watch a known person (person_id), a licence plate or an object word; the author is the OTS account',
+        body: Type.Object({
+            kind: Type.Union([Type.Literal('person'), Type.Literal('plate'), Type.Literal('object')]),
+            person_id: Type.Optional(Type.Integer()),
+            plate: Type.Optional(Type.String({ maxLength: 32 })),
+            word: Type.Optional(Type.String({ maxLength: 64 })),
+            label: Type.Optional(Type.String({ maxLength: 120 })),
+        }),
+        res: WatchEntry,
+    }, async (req, res) => {
+        try {
+            res.json(await control.addWatch(await auth(req), req.body));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    // Raw image body, not JSON: read straight from the request (up to 5 MB), headers go through.
+    await schema.post('/vision/watchlist/photo', {
+        name: 'Add Watchlist Photo',
+        group: 'Vision',
+        description: 'Raw JPEG or PNG body (up to 5 MB) with Content-Type and a percent-encoded UTF-8 X-Label header; creates a person to watch',
+        res: WatchEntry,
+    }, async (req, res) => {
+        try {
+            const credentials = await auth(req);
+            const bytes = await readRawBody(req);
+            const label = String(req.headers['x-label'] ?? '');
+            res.json(await control.addWatchPhoto(credentials, bytes, String(req.headers['content-type'] ?? ''), label));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.patch('/vision/watchlist/:id', {
+        name: 'Update Watchlist Entry',
+        group: 'Vision',
+        params: Type.Object({ id: Num }),
+        body: Type.Object({
+            enabled: Type.Optional(Type.Boolean()),
+            label: Type.Optional(Type.String({ maxLength: 120 })),
+        }),
+        res: WatchEntry,
+    }, async (req, res) => {
+        try {
+            res.json(await control.patchWatch(await auth(req), req.params.id, req.body));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.delete('/vision/watchlist/:id', {
+        name: 'Delete Watchlist Entry',
+        group: 'Vision',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({ status: Type.Integer(), message: Type.String() }),
+    }, async (req, res) => {
+        try {
+            await control.deleteWatch(await auth(req), req.params.id);
+            res.json({ status: 200, message: 'Wpis usunięty z listy szukanych' });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/watchlist/:id/thumb.jpg', {
+        name: 'Watchlist Entry Thumbnail',
+        group: 'Vision',
+        params: Type.Object({ id: Num }),
+        query: Type.Object({ token: Type.Optional(Type.String()) }),
+        security: Auth.security({ token: true }),
+    }, async (req, res) => {
+        try {
+            await control.watchThumb(await auth(req), req.params.id, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/alerts', {
+        name: 'Video Analysis Alerts',
+        group: 'Vision',
+        description: 'Watchlist, motion and count alerts after the given id; without after only the current last_id; with analysis only the alerts of that analysis (without after its newest 200)',
+        query: Type.Object({
+            after: Type.Optional(Type.String({ pattern: '^[0-9]{1,12}$' })),
+            analysis: Type.Optional(Type.String({ pattern: '^[0-9]{1,12}$' })),
+        }),
+        res: Type.Object({
+            alerts: Type.Array(Type.Object({
+                id: Type.Integer(),
+                kind: Type.String(),
+                label: NullString,
+                analysis_id: Type.Union([Type.Null(), Type.Integer()]),
+                stream: NullString,
+                at: NullString,
+                sighting_id: Type.Union([Type.Null(), Type.Integer()]),
+                from_recording: Type.Boolean(),
+            })),
+            last_id: Type.Integer(),
+        }),
+    }, async (req, res) => {
+        try {
+            res.json(await control.alerts(await auth(req), req.query.after, req.query.analysis));
         } catch (err) {
             Err.respond(err, res);
         }

@@ -23,11 +23,68 @@
                     v-text='analysisId !== null ? t("videoAnalysis.liveOff") : t("videoAnalysis.liveOn")'
                 />
             </button>
+            <button
+                type='button'
+                class='btn btn-sm btn-dark ms-1 live-analysis-toggle'
+                :disabled='busy'
+                :title='analysisId !== null ? t("videoAnalysis.openRunning") : t("videoAnalysis.analyse")'
+                data-testid='live-analysis-analyse'
+                @click='analyse'
+            >
+                <IconChartDots
+                    :size='16'
+                    stroke='1.5'
+                />
+                <span
+                    class='ms-1'
+                    v-text='t("videoAnalysis.analyse")'
+                />
+            </button>
             <span
                 v-if='analysisId !== null && state === "queued"'
                 class='badge bg-yellow text-dark ms-1'
                 v-text='t("videoAnalysis.liveQueued")'
             />
+        </div>
+        <div
+            v-if='picking'
+            class='live-analysis-picker card'
+            data-testid='live-analysis-picker'
+        >
+            <div class='card-body p-2'>
+                <div class='d-flex align-items-start gap-2 mb-1'>
+                    <div
+                        class='fw-semibold small flex-grow-1'
+                        v-text='t("videoAnalysis.template")'
+                    />
+                    <button
+                        type='button'
+                        class='btn-close'
+                        :aria-label='t("videoAnalysis.close")'
+                        @click='picking = false'
+                    />
+                </div>
+                <TemplatePicker
+                    v-model='templateKey'
+                    :templates='templates'
+                />
+                <div class='d-flex align-items-center gap-2 mt-2'>
+                    <a
+                        href='#'
+                        class='small'
+                        @click.prevent='moreSettings'
+                        v-text='t("videoAnalysis.moreSettings")'
+                    />
+                    <button
+                        type='button'
+                        class='btn btn-sm btn-primary ms-auto'
+                        :disabled='busy || !templateKey'
+                        data-testid='live-analysis-start'
+                        @click='startTemplate'
+                        v-text='t("videoAnalysis.analyse")'
+                    />
+                </div>
+            </div>
         </div>
         <div
             v-if='notice'
@@ -115,7 +172,7 @@
                     v-if='opened.previous.analysis_id !== null'
                     href='#'
                     class='small'
-                    @click.prevent='router.push(`/menu/video-analysis/${opened.previous.analysis_id}`)'
+                    @click.prevent='openAnalysis(opened.previous.analysis_id)'
                     v-text='t("videoAnalysis.openAnalysis")'
                 />
             </div>
@@ -133,19 +190,24 @@
  * that is a few seconds late. WebRTC passes 0.
  */
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
-import { IconFaceId } from '@tabler/icons-vue';
+import { IconChartDots, IconFaceId } from '@tabler/icons-vue';
+import TemplatePicker from '../../VideoAnalysis/TemplatePicker.vue';
+import { openAnalysis, openNewAnalysis } from '../../../lib/video-wall.ts';
 import { getRuntimeToken } from '../../../std.ts';
 import {
     OVERLAY_POLL_MS,
     POLL_MS,
     type AnalysisNotice,
+    type AnalysisTemplate,
     type OverlayFace,
     contentRect,
     getAnalysis,
     getOverlay,
+    getTemplates,
+    isConflict,
     liveAnalysisOf,
+    needsDrawing,
     sightingSrc,
     startAnalysis,
     stopAnalysis,
@@ -159,7 +221,6 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const router = useRouter();
 
 const enabled = ref(false);
 const analysisId = ref<number | null>(null);
@@ -171,6 +232,9 @@ const busy = ref(false);
 const token = ref<string | undefined>();
 const opened = ref<{ face: string; previous: NonNullable<OverlayFace['previous']> } | null>(null);
 const rect = ref({ left: 0, top: 0, width: 0, height: 0 });
+const picking = ref(false);
+const templates = ref<AnalysisTemplate[]>([]);
+const templateKey = ref('identify');
 
 let timer: ReturnType<typeof setInterval> | undefined;
 let noticeTimer: ReturnType<typeof setInterval> | undefined;
@@ -282,6 +346,58 @@ async function toggle(): Promise<void> {
     }
 }
 
+/** "Analyse": the running analysis of this stream, or the choice of a template. */
+async function analyse(): Promise<void> {
+    if (analysisId.value !== null) {
+        openAnalysis(analysisId.value);
+        return;
+    }
+    error.value = null;
+    try {
+        if (!templates.value.length) templates.value = await getTemplates();
+        if (!templates.value.some((x) => x.key === templateKey.value)) templateKey.value = templates.value[0]?.key ?? '';
+        picking.value = true;
+    } catch (err) {
+        error.value = message(err);
+    }
+}
+
+function moreSettings(): void {
+    if (!props.path) return;
+    picking.value = false;
+    openNewAnalysis({ path: props.path, template: templateKey.value });
+}
+
+/** Start the chosen template on this stream; the counting line is drawn in the wizard. */
+async function startTemplate(): Promise<void> {
+    const tpl = templates.value.find((x) => x.key === templateKey.value);
+    const path = props.path;
+    if (!tpl || !path) return;
+    if (needsDrawing(tpl)) {
+        moreSettings();
+        return;
+    }
+    busy.value = true;
+    error.value = null;
+    try {
+        const a = await startAnalysis({ source: 'live', path, template: tpl.key });
+        picking.value = false;
+        follow(a.id);
+        openAnalysis(a.id);
+    } catch (err) {
+        const running = isConflict(err) ? await liveAnalysisOf(path).catch(() => null) : null;
+        if (running !== null) {
+            picking.value = false;
+            follow(running);
+            openAnalysis(running);
+        } else {
+            error.value = message(err);
+        }
+    } finally {
+        busy.value = false;
+    }
+}
+
 async function attach(): Promise<void> {
     follow(null);
     if (!enabled.value || !props.path) return;
@@ -299,7 +415,10 @@ onMounted(async () => {
     await attach();
 });
 
-watch(() => props.path, () => void attach());
+watch(() => props.path, () => {
+    picking.value = false;
+    void attach();
+});
 
 watch(() => props.video, (v, old) => {
     resize?.disconnect();
@@ -342,6 +461,15 @@ onUnmounted(() => {
 
 .live-analysis-toggle {
     opacity: 0.9;
+}
+
+.live-analysis-picker {
+    position: absolute;
+    top: 44px;
+    left: 8px;
+    width: min(340px, calc(100% - 16px));
+    pointer-events: auto;
+    z-index: 4;
 }
 
 .live-analysis-notice {

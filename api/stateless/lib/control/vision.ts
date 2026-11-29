@@ -23,6 +23,9 @@ export type Analysis = {
     elapsed_s: number | null;
     persons: number;
     error: string | null;
+    template: string;
+    template_label: string;
+    params: Record<string, unknown>;
 };
 
 /** Why analysis does not run (GPU machine down, no worker, budget, starting), from the vision service. */
@@ -137,9 +140,93 @@ export type AnalysisFace = {
     moments: FaceMoment[];
 };
 
-export type AnalysisChoice =
+export type AnalysisPlate = {
+    id: number;
+    plate: string;
+    name: string | null;
+    count: number;
+    /** Warsaw-formatted time strings from the service. */
+    first_at: string;
+    last_at: string;
+    /** CloudTAK path of the plate crop; the browser adds its token. */
+    thumb_url: string;
+    moments: FaceMoment[];
+};
+
+export type AnalysisChoice = (
     | { source: 'live'; path: string }
-    | { source: 'recording'; recording_id: string };
+    | { source: 'recording'; recording_id: string }
+) & { template?: string; params?: Record<string, unknown> };
+
+const MAX_PARAMS_JSON = 20_000;
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_LABEL_HEADER = 600;
+
+export type TemplateInfo = {
+    key: string;
+    label: string;
+    hint: string;
+    /** Parameter specs as the vision service describes them; the form is built from them. */
+    params: Record<string, unknown>;
+};
+
+export type ObjectResult = {
+    id: number;
+    word: string;
+    confidence: number | null;
+    at: number | null;
+    crop_url: string;
+    frame_url: string;
+};
+
+export type MotionResult = {
+    id: number;
+    at: number | null;
+    box: [number, number, number, number] | null;
+    frame_url: string;
+};
+
+export type InOut = { in: number; out: number };
+export type ClassCounts = { person: InOut; vehicle: InOut };
+export type Counts = { total: ClassCounts; series: Array<{ at: number } & ClassCounts> };
+
+export const WATCH_KINDS = ['person', 'plate', 'object'] as const;
+export type WatchKind = typeof WATCH_KINDS[number];
+
+export type WatchEntry = {
+    id: number;
+    kind: WatchKind;
+    label: string;
+    person_id: number | null;
+    plate: string | null;
+    word: string | null;
+    enabled: boolean;
+    created_by: string;
+    created_at: string;
+    photo: { state: 'pending' | 'done' | 'error'; error: string | null } | null;
+    /** CloudTAK path of the thumbnail or null; the browser adds its token. */
+    thumb_url: string | null;
+};
+
+export type WatchBody = {
+    kind: WatchKind;
+    person_id?: number;
+    plate?: string;
+    word?: string;
+    label?: string;
+};
+
+export type Alert = {
+    id: number;
+    kind: string;
+    label: string | null;
+    analysis_id: number | null;
+    stream: string | null;
+    /** ISO time of the sighting (recording: the moment in the film). */
+    at: string | null;
+    sighting_id: number | null;
+    from_recording: boolean;
+};
 
 function str(value: unknown): string {
     if (typeof value === 'string') return value;
@@ -156,6 +243,10 @@ function num(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
     const n = Number(value);
     return Number.isFinite(n) ? n : null;
+}
+
+function plainObject(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 function int(value: unknown): number | null {
@@ -191,6 +282,9 @@ export function normalizeAnalysis(raw: unknown): Analysis | null {
         elapsed_s: num(r.elapsed_s),
         persons: int(r.persons) ?? 0,
         error: strOrNull(r.error),
+        template: str(r.template) || 'identify',
+        template_label: str(r.template_label),
+        params: plainObject(r.params),
     };
 }
 
@@ -252,15 +346,204 @@ export function normalizeFaces(body: unknown): AnalysisFace[] {
     return out;
 }
 
+const OTS_SIGHTING_FACE = /^\/api\/taklab\/vision\/sightings\/([0-9]{1,9})\/face\.jpg$/;
+
+export function normalizePlates(body: unknown): AnalysisPlate[] {
+    const out: AnalysisPlate[] = [];
+    for (const raw of items(body)) {
+        const p = plainObject(raw);
+        const id = int(p.id);
+        if (id === null) continue;
+        // The crop goes through this proxy; any other address from OTS is dropped.
+        const match = OTS_SIGHTING_FACE.exec(str(p.thumb_url));
+        const moments: FaceMoment[] = [];
+        for (const m of Array.isArray(p.moments) ? p.moments : []) {
+            const mm = plainObject(m);
+            const sighting = int(mm.sighting_id);
+            if (sighting === null) continue;
+            moments.push({ moment: str(mm.moment), at: str(mm.at), sighting_id: sighting });
+        }
+        out.push({
+            id,
+            plate: str(p.plate),
+            name: strOrNull(p.name),
+            count: int(p.count) ?? 0,
+            first_at: str(p.first_at),
+            last_at: str(p.last_at),
+            thumb_url: match ? `/api/vision/sightings/${match[1]}/face.jpg` : '',
+            moments,
+        });
+    }
+    return out;
+}
+
 export function choiceBody(body: unknown): AnalysisChoice {
-    const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+    const b = plainObject(body);
+    let choice: AnalysisChoice;
     if (b.source === 'live' && typeof b.path === 'string' && b.path.trim() && b.path.length <= 256) {
-        return { source: 'live', path: b.path.trim() };
+        choice = { source: 'live', path: b.path.trim() };
+    } else if (b.source === 'recording' && typeof b.recording_id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(b.recording_id)) {
+        choice = { source: 'recording', recording_id: b.recording_id };
+    } else {
+        throw new Err(400, null, 'Wybierz transmisję albo nagranie');
     }
-    if (b.source === 'recording' && typeof b.recording_id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(b.recording_id)) {
-        return { source: 'recording', recording_id: b.recording_id };
+    if (b.template !== undefined) {
+        if (typeof b.template !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(b.template)) {
+            throw new Err(400, null, 'Nieprawidłowy szablon analizy');
+        }
+        choice.template = b.template;
     }
-    throw new Err(400, null, 'Wybierz transmisję albo nagranie');
+    if (b.params !== undefined) {
+        if (!b.params || typeof b.params !== 'object' || Array.isArray(b.params) || JSON.stringify(b.params).length > MAX_PARAMS_JSON) {
+            throw new Err(400, null, 'Nieprawidłowe parametry analizy');
+        }
+        choice.params = b.params as Record<string, unknown>;
+    }
+    return choice;
+}
+
+function items(body: unknown): unknown[] {
+    const b = plainObject(body);
+    return Array.isArray(b.items) ? b.items : [];
+}
+
+export function normalizeTemplates(body: unknown): TemplateInfo[] {
+    const out: TemplateInfo[] = [];
+    for (const raw of Array.isArray(plainObject(body).templates) ? plainObject(body).templates as unknown[] : []) {
+        const t = plainObject(raw);
+        const key = str(t.key);
+        if (!key) continue;
+        out.push({ key, label: str(t.label), hint: str(t.hint), params: plainObject(t.params) });
+    }
+    return out;
+}
+
+/** Image address from OTS to the CloudTAK proxy; only the row's own image, anything else is dropped. */
+function ownImage(url: unknown, kind: 'objects' | 'motions' | 'watchlist', id: number, file: string): string {
+    return str(url) === `/api/taklab/vision/${kind}/${id}/${file}` ? `/api/vision/${kind}/${id}/${file}` : '';
+}
+
+export function normalizeObjects(body: unknown): ObjectResult[] {
+    const out: ObjectResult[] = [];
+    for (const raw of items(body)) {
+        const o = plainObject(raw);
+        const id = int(o.id);
+        if (id === null) continue;
+        const confidence = num(o.confidence);
+        out.push({
+            id,
+            word: str(o.word),
+            confidence: confidence !== null && confidence >= 0 && confidence <= 1 ? confidence : null,
+            at: num(o.at),
+            crop_url: ownImage(o.crop_url, 'objects', id, 'crop.jpg'),
+            frame_url: ownImage(o.frame_url, 'objects', id, 'frame.jpg'),
+        });
+    }
+    return out;
+}
+
+export function normalizeMotions(body: unknown): MotionResult[] {
+    const out: MotionResult[] = [];
+    for (const raw of items(body)) {
+        const m = plainObject(raw);
+        const id = int(m.id);
+        if (id === null) continue;
+        const box = Array.isArray(m.box) && m.box.length === 4 ? m.box.map(fraction) : null;
+        const valid = box !== null && !box.some((v) => v === null);
+        out.push({
+            id,
+            at: num(m.at),
+            box: valid ? box as [number, number, number, number] : null,
+            frame_url: ownImage(m.frame_url, 'motions', id, 'frame.jpg'),
+        });
+    }
+    return out;
+}
+
+function inOut(raw: unknown): InOut {
+    const r = plainObject(raw);
+    return { in: int(r.in) ?? 0, out: int(r.out) ?? 0 };
+}
+
+function classCounts(raw: unknown): ClassCounts {
+    const r = plainObject(raw);
+    return { person: inOut(r.person), vehicle: inOut(r.vehicle) };
+}
+
+export function normalizeCounts(body: unknown): Counts {
+    const b = plainObject(body);
+    const series: Counts['series'] = [];
+    for (const raw of Array.isArray(b.series) ? b.series : []) {
+        const at = num(plainObject(raw).at);
+        if (at === null) continue;
+        series.push({ at, ...classCounts(raw) });
+    }
+    return { total: classCounts(b.total), series };
+}
+
+export function normalizeWatchEntry(raw: unknown): WatchEntry | null {
+    const e = plainObject(raw);
+    const id = int(e.id);
+    const kind = WATCH_KINDS.find((k) => k === e.kind);
+    if (id === null || !kind) return null;
+    const p = e.photo && typeof e.photo === 'object' ? e.photo as Record<string, unknown> : null;
+    const state = p?.state === 'pending' || p?.state === 'done' ? p.state : 'error';
+    return {
+        id,
+        kind,
+        label: str(e.label),
+        person_id: int(e.person_id),
+        plate: strOrNull(e.plate),
+        word: strOrNull(e.word),
+        enabled: e.enabled === true,
+        created_by: str(e.created_by),
+        created_at: str(e.created_at),
+        photo: p ? { state, error: strOrNull(p.error) } : null,
+        thumb_url: ownImage(e.thumb_url, 'watchlist', id, 'thumb.jpg') || null,
+    };
+}
+
+/** Alert time as ISO: the service sends an ISO string; a unix time in seconds becomes ISO too. */
+function isoAt(value: unknown): string | null {
+    if (typeof value === 'number') return Number.isFinite(value) ? new Date(value * 1000).toISOString() : null;
+    if (typeof value !== 'string' || value === '') return null;
+    return Number.isFinite(Date.parse(value)) ? value : null;
+}
+
+export function normalizeAlerts(body: unknown): { alerts: Alert[]; last_id: number } {
+    const b = plainObject(body);
+    const alerts: Alert[] = [];
+    for (const raw of Array.isArray(b.alerts) ? b.alerts : []) {
+        const a = plainObject(raw);
+        const id = int(a.id);
+        if (id === null) continue;
+        alerts.push({
+            id,
+            kind: str(a.kind),
+            label: strOrNull(a.label),
+            analysis_id: int(a.analysis_id),
+            stream: strOrNull(a.stream),
+            at: isoAt(a.at),
+            sighting_id: int(a.sighting_id),
+            from_recording: a.from_recording === true,
+        });
+    }
+    return { alerts, last_id: int(b.last_id) ?? 0 };
+}
+
+/** Raw request body (photo) up to MAX_PHOTO_BYTES; refused with 413 by header and again while reading. */
+export async function readRawBody(req: AsyncIterable<Buffer | Uint8Array> & { headers: Record<string, unknown> }): Promise<Buffer> {
+    const tooLarge = () => new Err(413, null, 'Zdjęcie jest za duże (najwyżej 5 MB)');
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_PHOTO_BYTES) throw tooLarge();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+        size += chunk.length;
+        if (size > MAX_PHOTO_BYTES) throw tooLarge();
+        chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
 }
 
 /**
@@ -280,10 +563,13 @@ export class VisionControl {
         return `${base}/api/taklab/vision`;
     }
 
-    private async request(path: string, auth: CertAuth, opts: { method?: string; body?: unknown; accept?: string } = {}): Promise<Response> {
+    private async request(path: string, auth: CertAuth, opts: { method?: string; body?: unknown; accept?: string; raw?: Uint8Array; headers?: Record<string, string> } = {}): Promise<Response> {
         const headers: Record<string, string> = { Accept: opts.accept || 'application/json' };
-        let body: string | undefined;
-        if (opts.body !== undefined) {
+        let body: string | Uint8Array | undefined;
+        if (opts.raw !== undefined) {
+            body = opts.raw;
+            Object.assign(headers, opts.headers);
+        } else if (opts.body !== undefined) {
             headers['Content-Type'] = 'application/json';
             body = JSON.stringify(opts.body);
         }
@@ -317,7 +603,7 @@ export class VisionControl {
         }
         if (status === 401 || status === 403) throw new Err(403, null, 'Analiza wideo jest dostępna tylko dla administratora');
         if (status === 404) throw new Err(404, null, message || 'Nie ma takiej analizy');
-        if (status === 400 || status === 409 || status === 422 || status === 429) {
+        if (status === 400 || status === 409 || status === 413 || status === 415 || status === 422 || status === 429) {
             throw new Err(status === 422 ? 400 : status, null, message || 'Serwer TAK odrzucił żądanie');
         }
         if (status === 503) throw new Err(503, null, message || 'Usługa analizy wideo nie odpowiada');
@@ -381,6 +667,106 @@ export class VisionControl {
     async faces(auth: CertAuth, id: string | number): Promise<AnalysisFace[]> {
         const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/faces`, auth));
         return normalizeFaces(await res.json());
+    }
+
+    async plates(auth: CertAuth, id: string | number): Promise<AnalysisPlate[]> {
+        const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/plates`, auth));
+        return normalizePlates(await res.json());
+    }
+
+    async templates(auth: CertAuth): Promise<{ templates: TemplateInfo[] }> {
+        const res = await VisionControl.check(await this.request('/templates', auth));
+        return { templates: normalizeTemplates(await res.json()) };
+    }
+
+    async objects(auth: CertAuth, id: string | number): Promise<ObjectResult[]> {
+        const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/objects`, auth));
+        return normalizeObjects(await res.json());
+    }
+
+    async counts(auth: CertAuth, id: string | number): Promise<Counts> {
+        const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/counts`, auth));
+        return normalizeCounts(await res.json());
+    }
+
+    async motions(auth: CertAuth, id: string | number): Promise<MotionResult[]> {
+        const res = await VisionControl.check(await this.request(`/analyses/${safeNumber(id)}/motions`, auth));
+        return normalizeMotions(await res.json());
+    }
+
+    async objectImage(auth: CertAuth, id: string | number, image: 'crop' | 'frame', res: ExpressResponse): Promise<void> {
+        if (image !== 'crop' && image !== 'frame') throw new Err(400, null, 'Nieprawidłowy obraz');
+        await this.pipeJpeg(`/objects/${safeNumber(id)}/${image}.jpg`, auth, res);
+    }
+
+    async motionFrame(auth: CertAuth, id: string | number, res: ExpressResponse): Promise<void> {
+        await this.pipeJpeg(`/motions/${safeNumber(id)}/frame.jpg`, auth, res);
+    }
+
+    private static entry(raw: unknown): WatchEntry {
+        const e = normalizeWatchEntry(raw);
+        if (!e) throw new Err(502, null, 'Serwer TAK zwrócił nieprawidłowy wpis listy szukanych');
+        return e;
+    }
+
+    async watchlist(auth: CertAuth): Promise<WatchEntry[]> {
+        const res = await VisionControl.check(await this.request('/watchlist', auth));
+        return items(await res.json()).map(normalizeWatchEntry).filter((e): e is WatchEntry => e !== null);
+    }
+
+    /** created_by is set by OTS from the certificate; whatever the client sends is not forwarded. */
+    async addWatch(auth: CertAuth, body: WatchBody & Record<string, unknown>): Promise<WatchEntry> {
+        const { kind, person_id, plate, word, label } = body;
+        const res = await VisionControl.check(await this.request('/watchlist', auth, {
+            method: 'POST',
+            body: { kind, person_id, plate, word, label },
+        }));
+        return VisionControl.entry(await res.json());
+    }
+
+    async addWatchPhoto(auth: CertAuth, bytes: Uint8Array, contentType: string, label: string): Promise<WatchEntry> {
+        if (bytes.length === 0) throw new Err(400, null, 'Brak zdjęcia');
+        if (!contentType) throw new Err(415, null, 'Nieobsługiwany format zdjęcia');
+        // X-Label travels percent-encoded, so it must be plain ASCII.
+        if (label.length > MAX_LABEL_HEADER || !/^[\x20-\x7e]*$/.test(label)) throw new Err(400, null, 'Nieprawidłowa etykieta zdjęcia');
+        const res = await VisionControl.check(await this.request('/watchlist/photo', auth, {
+            method: 'POST',
+            raw: bytes,
+            headers: { 'Content-Type': contentType, 'X-Label': label },
+        }));
+        return VisionControl.entry(await res.json());
+    }
+
+    async patchWatch(auth: CertAuth, id: string | number, body: { enabled?: boolean; label?: string }): Promise<WatchEntry> {
+        const res = await VisionControl.check(await this.request(`/watchlist/${safeNumber(id)}`, auth, {
+            method: 'PATCH',
+            body: { enabled: body.enabled, label: body.label },
+        }));
+        return VisionControl.entry(await res.json());
+    }
+
+    async deleteWatch(auth: CertAuth, id: string | number): Promise<void> {
+        const res = await VisionControl.check(await this.request(`/watchlist/${safeNumber(id)}`, auth, { method: 'DELETE' }));
+        await res.body?.cancel().catch(() => undefined);
+    }
+
+    async watchThumb(auth: CertAuth, id: string | number, res: ExpressResponse): Promise<void> {
+        await this.pipeJpeg(`/watchlist/${safeNumber(id)}/thumb.jpg`, auth, res);
+    }
+
+    async alerts(auth: CertAuth, after?: string | number, analysis?: string | number): Promise<{ alerts: Alert[]; last_id: number }> {
+        const params: string[] = [];
+        if (after !== undefined) {
+            if (!/^[0-9]{1,12}$/.test(String(after))) throw new Err(400, null, 'Parametr after musi być liczbą');
+            params.push(`after=${String(after)}`);
+        }
+        if (analysis !== undefined) {
+            if (!/^[0-9]{1,12}$/.test(String(analysis))) throw new Err(400, null, 'Parametr analysis musi być liczbą');
+            params.push(`analysis=${String(analysis)}`);
+        }
+        const query = params.length ? `?${params.join('&')}` : '';
+        const res = await VisionControl.check(await this.request(`/alerts${query}`, auth));
+        return normalizeAlerts(await res.json());
     }
 
     async overlay(auth: CertAuth, id: string | number, delay = 0): Promise<Overlay> {
