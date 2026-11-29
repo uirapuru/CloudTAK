@@ -60,3 +60,15 @@ describe('vision lab client', () => {
         expect(labPath('x')).toBe('/lab');
     });
 });
+
+describe('frameAt', () => {
+    it('picks the last frame at or before the time', async () => {
+        const { frameAt } = await import('./vision-lab.ts');
+        const list = [0, 200, 400, 1200, 1400].map((t) => ({ t_ms: t, boxes: [], engine_ms: 1 }));
+        expect(frameAt(list, 1250)?.t_ms).toBe(1200);
+        expect(frameAt(list, 0)?.t_ms).toBe(0);
+        expect(frameAt(list, 5000)?.t_ms).toBe(1400);
+        expect(frameAt([], 100)).toBeNull();
+        expect(frameAt([{ t_ms: 500, boxes: [], engine_ms: 1 }], 100)).toBeNull();
+    });
+});

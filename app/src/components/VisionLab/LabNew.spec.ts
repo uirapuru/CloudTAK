@@ -16,7 +16,7 @@ const LAB_TEMPLATES = {
     worker_templates: [{ key: 'identify', label: 'Identyfikacja', label_en: 'Identification', hint: '', hint_en: '', params: {} }],
 };
 
-function respond(post = vi.fn(async (_body: unknown): Promise<unknown> => ({ runs: [{ id: 11 }] }))) {
+function respond(post = vi.fn(async (body: unknown): Promise<unknown> => { void body; return { runs: [{ id: 11 }] }; })) {
     std.mockImplementation(async (url: string, init?: { method?: string; body?: unknown }) => {
         if (url === '/api/vision/lab/templates') return LAB_TEMPLATES;
         if (url === '/api/vision/sources') {
@@ -80,7 +80,7 @@ describe('LabNew', () => {
     });
 
     it('shows the service message when the start is refused', async () => {
-        respond(vi.fn(async (_body: unknown): Promise<unknown> => { throw new Error('Budżet analizy na ten miesiąc się wyczerpał.'); }));
+        respond(vi.fn(async (body: unknown): Promise<unknown> => { void body; throw new Error('Budżet analizy na ten miesiąc się wyczerpał.'); }));
         const { w } = await mountNew();
         await w.get('[data-testid="lab-source"]').setValue('recording:rec-7');
         await w.get('[data-testid="lab-a"]').setValue('worker:identify');

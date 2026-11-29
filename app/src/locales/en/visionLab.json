@@ -50,5 +50,7 @@
         "detections": "detection sum",
         "sharedGpu": "engines shared the GPU",
         "differentSources": "The runs have different sources"
-    }
+    },
+    "chooseTwo": "Select two runs of the same source.",
+    "noStream": "The stream is not live now."
 }

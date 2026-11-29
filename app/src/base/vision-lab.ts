@@ -188,3 +188,13 @@ export async function getLabSources(): Promise<LabSources> {
     const body = await std('/api/vision/sources') as Partial<LabSources>;
     return { live: Array.isArray(body.live) ? body.live : [], recordings: Array.isArray(body.recordings) ? body.recordings : [] };
 }
+
+/** Frame shown at `tMs` of the recording: the last sampled frame at or before it. */
+export function frameAt(list: LabFrame[], tMs: number): LabFrame | null {
+    let found: LabFrame | null = null;
+    for (const f of list) {
+        if (f.t_ms > tMs) break;
+        found = f;
+    }
+    return found;
+}

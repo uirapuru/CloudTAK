@@ -18,18 +18,15 @@
         </div>
         <template v-else>
             <nav class='d-flex gap-3 px-3 py-2 border-bottom'>
-                <RouterLink
-                    to='/lab'
-                    v-text='t("visionLab.runs")'
-                />
-                <RouterLink
-                    to='/lab/new'
-                    v-text='t("visionLab.newRun")'
-                />
-                <RouterLink
-                    to='/lab/templates'
-                    v-text='t("visionLab.templates")'
-                />
+                <RouterLink to='/lab'>
+                    {{ t("visionLab.runs") }}
+                </RouterLink>
+                <RouterLink to='/lab/new'>
+                    {{ t("visionLab.newRun") }}
+                </RouterLink>
+                <RouterLink to='/lab/templates'>
+                    {{ t("visionLab.templates") }}
+                </RouterLink>
             </nav>
             <main class='flex-grow-1 overflow-auto'>
                 <RouterView />

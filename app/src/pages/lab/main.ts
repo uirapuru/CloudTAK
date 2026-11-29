@@ -30,6 +30,15 @@ const router = VueRouter.createRouter({
                 path: 'templates',
                 name: 'lab-templates',
                 component: () => import('../../components/VisionLab/LabTemplates.vue'),
+            },{
+                // query: a, b (run ids); before :id so "compare" is not read as a number
+                path: 'compare',
+                name: 'lab-compare',
+                component: () => import('../../components/VisionLab/LabCompare.vue'),
+            },{
+                path: ':id(\\d+)',
+                name: 'lab-run',
+                component: () => import('../../components/VisionLab/LabRun.vue'),
             }]
         },
         { path: '/:catchAll(.*)', redirect: '/lab' },
