@@ -98,7 +98,7 @@ import { useI18n } from 'vue-i18n';
  * Lease `lease` ID (renewed automatically when expired).
  */
 
-import { ref, shallowRef, computed, onMounted, onUnmounted, nextTick, type ComponentPublicInstance } from 'vue';
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick, type ComponentPublicInstance } from 'vue';
 import { server } from '../../std.ts';
 import type { VideoLeaseResponse, VideoLeaseMetadata } from '../../types.ts';
 import '@videojs/html/live-video/player';
@@ -148,6 +148,8 @@ const props = defineProps<{
     lease?: number;
     /** taklab: OTS path of the live stream, when the opener knows it */
     livePath?: string;
+    /** taklab: dźwięk z kamery włączony - odblokowuje głos i wybiera HLS (WebRTC w MediaMTX nie niesie AAC) */
+    audio?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -178,6 +180,8 @@ const videoProtocols = ref<VideoLeaseMetadata["protocols"] | undefined>();
 
 // Ordered protocols to attempt - the head is the active protocol, the rest are fallbacks
 const protocolQueue = ref<PlaybackProtocol[]>([]);
+// Źródło ostatnio zbudowanej kolejki - potrzebne do przebudowy po zmianie dźwięku
+const queueSource = ref<string | null | undefined>();
 
 const isBuffering = ref(false);
 const pausedForBuffering = ref(false);
@@ -265,6 +269,7 @@ function bindVideo(el: Element | ComponentPublicInstance | null): void {
         },
     });
 
+    el.muted = !props.audio;
     videoEl.value = el;
 }
 
@@ -501,6 +506,18 @@ onUnmounted(async () => {
     destroyEngine();
 
     await deleteLease();
+});
+
+// Zmiana dźwięku przebudowuje kolejkę protokołów i wznawia odtwarzanie
+watch(() => props.audio, (audio) => {
+    if (videoEl.value) videoEl.value.muted = !audio;
+    if (!videoProtocols.value || loading.value || error.value) return;
+
+    destroyEngine();
+    protocolQueue.value = playbackOrder(videoProtocols.value, queueSource.value, WhepReader.isSupported(), !!audio);
+    nextTick(() => {
+        startPlayback();
+    });
 });
 
 onMounted(async () => {
@@ -923,7 +940,8 @@ async function requestUrlStream(url: string): Promise<void> {
     if (active.metadata) {
         videoProtocols.value = active.metadata.protocols;
         // The lease source decides the default - the requested URL is only how it is served
-        protocolQueue.value = playbackOrder(active.metadata.protocols, active.metadata.proxy, WhepReader.isSupported());
+        queueSource.value = active.metadata.proxy;
+        protocolQueue.value = playbackOrder(active.metadata.protocols, active.metadata.proxy, WhepReader.isSupported(), !!props.audio);
         emit('metadata', active.metadata);
         loading.value = false;
     } else if (active.leasable) {
@@ -948,7 +966,8 @@ async function requestUrlStream(url: string): Promise<void> {
 
         videoLease.value = lease;
         videoProtocols.value = protocols;
-        protocolQueue.value = playbackOrder(protocols, lease.proxy, WhepReader.isSupported());
+        queueSource.value = lease.proxy;
+        protocolQueue.value = playbackOrder(protocols, lease.proxy, WhepReader.isSupported(), !!props.audio);
 
         loading.value = false;
     } else {
@@ -999,7 +1018,8 @@ async function requestLeaseStream(leaseId: number): Promise<void> {
     const metadata = await fetchLeaseMetadata(lease.path);
 
     videoProtocols.value = metadata.protocols;
-    protocolQueue.value = playbackOrder(metadata.protocols, lease.proxy, WhepReader.isSupported());
+    queueSource.value = lease.proxy;
+    protocolQueue.value = playbackOrder(metadata.protocols, lease.proxy, WhepReader.isSupported(), !!props.audio);
 
     emit('metadata', {
         name: lease.name,

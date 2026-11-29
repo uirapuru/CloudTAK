@@ -84,7 +84,14 @@
                 :url='video.config.url'
                 :lease='video.config.lease'
                 :live-path='video.config.livePath'
+                :audio='audioOn'
                 @metadata='metadata = $event'
+            />
+            <CameraControls
+                v-if='cameraCaps'
+                :camera='cameraId'
+                :capabilities='cameraCaps'
+                @audio='audioOn = $event'
             />
         </div>
     </FloatingPane>
@@ -97,11 +104,15 @@ import { useI18n } from 'vue-i18n';
  * with stream metadata and push-to-Video-Wall support.
  */
 
-import { ref, computed } from 'vue'
-import { server } from '../../../std.ts';
+import { ref, computed, onMounted } from 'vue'
+import { server, std } from '../../../std.ts';
 import StatusDot from './../../util/StatusDot.vue';
 import VideoLeaseSourceType from './VideoLeaseSourceType.vue';
 import FloatingPane from './FloatingPane.vue';
+import CameraControls from './CameraControls.vue';
+import { useLiveVideoStore } from '../../../stores/live-video.ts';
+import { cameraCapabilities, canControl } from '../../../base/camera-control.ts';
+import type { CameraCapabilities } from '../../../base/camera-control.ts';
 import VideoPlayer from '../../util/VideoPlayer.vue';
 import type { VideoPlayerMetadata } from '../../util/VideoPlayer.vue';
 import { notifyVideoWall } from '../../../lib/video-wall.ts';
@@ -138,6 +149,35 @@ const emit = defineEmits(['close']);
 const video = ref(floatStore.panes.get(props.uid) as Pane<PaneVideoConfig>);
 
 const metadata = ref<VideoPlayerMetadata | undefined>();
+
+// taklab: sterowanie kamerą stacji, tylko dla strumienia ze znacznikiem kamery i uprawnieniem
+const liveVideo = useLiveVideoStore();
+const cameraId = ref('');
+const cameraCaps = ref<CameraCapabilities | undefined>();
+const audioOn = ref(false);
+
+onMounted(async () => {
+    const livePath = video.value.config.livePath;
+    if (!livePath) return;
+
+    const camera = liveVideo.liveCameras.get(livePath);
+    const caps = camera ? cameraCapabilities(camera.metadata) : null;
+    if (!camera || !caps) return;
+
+    let permissions: string[] = [];
+    try {
+        const access = await std('/api/ots/permissions/access') as { permissions?: string[] };
+        permissions = Array.isArray(access.permissions) ? access.permissions : [];
+    } catch (err) {
+        console.warn('Camera control: permissions unavailable', err);
+    }
+
+    if (!canControl(caps, permissions)) return;
+
+    cameraId.value = camera.id;
+    audioOn.value = caps.audioOn;
+    cameraCaps.value = caps;
+});
 
 const pushing = ref(false);
 const pushError = ref<Error | undefined>();

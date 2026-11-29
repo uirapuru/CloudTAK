@@ -25,10 +25,11 @@ export function playbackOrder(
     protocols: VideoLeaseProtocols | undefined,
     source?: string | null,
     webrtcSupported = true,
+    preferHls = false,
 ): PlaybackProtocol[] {
     if (!protocols) return [];
 
-    const preferred: PlaybackProtocol[] = isHlsSource(source)
+    const preferred: PlaybackProtocol[] = preferHls || isHlsSource(source)
         ? ['hls', 'webrtc']
         : ['webrtc', 'hls'];
 

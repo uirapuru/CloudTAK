@@ -513,5 +513,19 @@
         "overlayHidden": "{kind} · ukryta",
         "goToCoordinate": "Przejdź do współrzędnych",
         "noItems": "Brak wyników"
+    },
+    "cameraControl": {
+        "up": "W górę",
+        "down": "W dół",
+        "left": "W lewo",
+        "right": "W prawo",
+        "zoomIn": "Przybliż",
+        "zoomOut": "Oddal",
+        "resolution": "Rozdzielczość",
+        "low": "Niska",
+        "high": "Wysoka",
+        "audioOn": "Włącz dźwięk z kamery",
+        "audioOff": "Wyłącz dźwięk z kamery",
+        "refused": "Kamera odmówiła"
     }
 }

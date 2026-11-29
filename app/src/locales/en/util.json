@@ -513,5 +513,19 @@
         "overlayHidden": "{kind} · Hidden",
         "goToCoordinate": "Go to coordinate",
         "noItems": "No Items"
+    },
+    "cameraControl": {
+        "up": "Up",
+        "down": "Down",
+        "left": "Left",
+        "right": "Right",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "resolution": "Resolution",
+        "low": "Low",
+        "high": "High",
+        "audioOn": "Turn camera sound on",
+        "audioOff": "Turn camera sound off",
+        "refused": "Camera refused"
     }
 }

@@ -37,6 +37,10 @@ describe('playbackOrder', () => {
         expect(playbackOrder(protocols, 'https://cam.example.com/live/index.m3u8')).toEqual(['hls', 'webrtc']);
     });
 
+    it('playbackOrder puts hls first when preferHls', () => {
+        expect(playbackOrder(protocols, 'rtsp://cam.example.com/live', true, true)).toEqual(['hls', 'webrtc']);
+    });
+
     it('omits protocols the media server does not offer', () => {
         expect(playbackOrder({ hls: protocols.hls }, 'rtsp://cam.example.com/live')).toEqual(['hls']);
         expect(playbackOrder({ webrtc: protocols.webrtc }, 'https://cam.example.com/index.m3u8')).toEqual(['webrtc']);
