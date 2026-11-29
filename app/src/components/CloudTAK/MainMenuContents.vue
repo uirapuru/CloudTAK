@@ -541,7 +541,10 @@ function external(url: string) {
 function handleSelect(item: MenuItemConfig) {
     if (isDraggable.value) return;
 
-    if (item.routeExternal) {
+    if (item.routeExternal && item.routeWindow && !isNativePlatform()) {
+        // taklab: a named tab (e.g. video analysis) is reused instead of opening another one
+        window.open(item.route, item.routeWindow);
+    } else if (item.routeExternal) {
         external(item.route);
     } else {
         router.push(item.route.startsWith("/") ? item.route : { name: item.route });

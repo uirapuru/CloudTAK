@@ -4,6 +4,8 @@
  * administrator of an environment with video analysis only; OTS decides.
  */
 import { std, stdurl } from '../std.ts';
+import { urlMatchesPath } from './live-video.ts';
+import type { VideoConnectionList } from '../types.ts';
 
 export type AnalysisState = 'queued' | 'running' | 'done' | 'stopped' | 'error';
 
@@ -21,6 +23,10 @@ export type Analysis = {
     elapsed_s: number | null;
     persons: number;
     error: string | null;
+    /** Template key (identify, plates, count, motion, terrain, drone); older analyses are identify. */
+    template: string;
+    template_label: string;
+    params: Record<string, unknown>;
 };
 
 export type LiveSource = {
@@ -74,12 +80,17 @@ export function progressDetail(a: Analysis): string | null {
     return null;
 }
 
-/** Thumbnail address for <img>: the CloudTAK path plus the session token. */
-export function thumbSrc(face: AnalysisFace, token: string | undefined): string {
-    if (!face.thumb_url) return '';
-    const url = stdurl(face.thumb_url);
+/** Image address for <img> (it cannot send headers): the CloudTAK path plus the session token. */
+export function imageSrc(path: string, token: string | undefined): string {
+    if (!path) return '';
+    const url = stdurl(path);
     if (token) url.searchParams.set('token', token);
     return url.toString();
+}
+
+/** Thumbnail address for <img>: the CloudTAK path plus the session token. */
+export function thumbSrc(face: AnalysisFace, token: string | undefined): string {
+    return imageSrc(face.thumb_url, token);
 }
 
 let enabledOnce: Promise<boolean> | null = null;
@@ -183,4 +194,147 @@ export function contentRect(
     const width = media.width * scale;
     const height = media.height * scale;
     return { left: (box.width - width) / 2, top: (box.height - height) / 2, width, height };
+}
+
+// -- analysis screen (/analysis, its own browser tab) ------------------------------------------
+
+export const ANALYSIS_PATH = '/analysis';
+/** One browser tab for all analyses: the menu and the video wall reuse it by name. */
+export const ANALYSIS_WINDOW = 'cloudtak-analysis';
+
+/** Address of the analysis screen, or of one analysis when the id is a number. */
+export function analysisPath(id?: unknown): string {
+    const value = typeof id === 'number' ? String(id) : id;
+    return typeof value === 'string' && /^\d{1,9}$/.test(value) ? `${ANALYSIS_PATH}/${value}` : ANALYSIS_PATH;
+}
+
+export type TabKey = 'faces' | 'plates' | 'objects' | 'count' | 'motion' | 'alerts';
+
+const TEMPLATE_TABS: Record<string, TabKey[]> = {
+    identify: ['faces', 'plates', 'objects', 'alerts'],
+    plates: ['plates', 'alerts'],
+    count: ['count', 'objects', 'alerts'],
+    motion: ['motion', 'alerts'],
+    terrain: ['faces', 'objects', 'alerts'],
+    drone: ['objects', 'alerts'],
+};
+
+/** Result tabs of an analysis; objects only when it looks for object words. */
+export function tabsFor(template: string, params: Record<string, unknown> = {}): TabKey[] {
+    const tabs = TEMPLATE_TABS[template] ?? TEMPLATE_TABS.identify;
+    const words = params.objects;
+    const looksForObjects = Array.isArray(words) && words.length > 0;
+    return tabs.filter((tab) => tab !== 'objects' || looksForObjects);
+}
+
+/**
+ * Time of a result: a unix time (live streams) as a clock, a position in a
+ * film (seconds) as minutes and seconds.
+ */
+export function formatAt(at: number | null, locale = 'pl'): string {
+    if (at === null || !Number.isFinite(at)) return '';
+    if (at > 1e9) {
+        return new Date(at * 1000).toLocaleTimeString(locale === 'pl' ? 'pl-PL' : 'en-GB', {
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+        });
+    }
+    const total = Math.max(0, Math.round(at));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+export type AnalysisObject = {
+    id: number;
+    word: string;
+    confidence: number | null;
+    at: number | null;
+    crop_url: string;
+    frame_url: string;
+};
+
+export async function getObjects(id: number): Promise<AnalysisObject[]> {
+    const body = await std(`/api/vision/analyses/${id}/objects`) as { items?: AnalysisObject[] };
+    return Array.isArray(body.items) ? body.items : [];
+}
+
+export type InOut = { in: number; out: number };
+export type CountClass = 'person' | 'vehicle';
+export const COUNT_CLASSES: CountClass[] = ['person', 'vehicle'];
+
+/**
+ * People and vehicles that crossed the counting line. Direction as supervision
+ * counts it: for a line drawn left to right, moving up is "in", down is "out".
+ */
+export type AnalysisCounts = {
+    total: Record<CountClass, InOut>;
+    series: Array<{ at: number } & Record<CountClass, InOut>>;
+};
+
+export async function getCounts(id: number): Promise<AnalysisCounts> {
+    const body = await std(`/api/vision/analyses/${id}/counts`) as Partial<AnalysisCounts>;
+    const zero = (): InOut => ({ in: 0, out: 0 });
+    return {
+        total: { person: body.total?.person ?? zero(), vehicle: body.total?.vehicle ?? zero() },
+        series: Array.isArray(body.series) ? body.series : [],
+    };
+}
+
+export type AnalysisMotion = {
+    id: number;
+    at: number | null;
+    box: number[] | null;
+    frame_url: string;
+};
+
+export async function getMotions(id: number): Promise<AnalysisMotion[]> {
+    const body = await std(`/api/vision/analyses/${id}/motions`) as { items?: AnalysisMotion[] };
+    return Array.isArray(body.items) ? body.items : [];
+}
+
+export type VisionAlert = {
+    id: number;
+    kind: string;
+    label: string | null;
+    analysis_id: number | null;
+    stream: string | null;
+    at: number | null;
+    sighting_id: number | null;
+};
+
+/** Alerts (watchlist, motion, count) newer than `after`; 0 gives every alert the service keeps. */
+export async function getAlerts(after: number): Promise<{ alerts: VisionAlert[]; last_id: number }> {
+    const body = await std(`/api/vision/alerts?after=${Math.max(0, Math.floor(after))}`) as { alerts?: VisionAlert[]; last_id?: number };
+    return {
+        alerts: Array.isArray(body.alerts) ? body.alerts : [],
+        last_id: typeof body.last_id === 'number' ? body.last_id : 0,
+    };
+}
+
+/** Player address of a live OTS path: the OTS HLS bridge from /api/marti/video, or null. */
+export async function liveStreamUrl(path: string): Promise<string | null> {
+    const list = await std('/api/marti/video') as VideoConnectionList;
+    for (const connection of list.videoConnections || []) {
+        const feed = (connection.feeds || []).find((f) => urlMatchesPath(f.url, path));
+        if (feed?.url) return feed.url;
+    }
+    return null;
+}
+
+/** Badge colour of an analysis state. */
+export function stateBadge(state: AnalysisState): string {
+    if (state === 'running') return 'bg-blue text-white';
+    if (state === 'queued') return 'bg-yellow text-dark';
+    if (state === 'error') return 'bg-red text-white';
+    return 'bg-secondary text-white';
+}
+
+/** Date and time of an analysis; the vision service gives Europe/Warsaw time already, shown as is. */
+export function when(iso: string, locale = 'pl'): string {
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(iso)) return iso.slice(0, 16);
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return iso;
+    return d.toLocaleString(locale === 'pl' ? 'pl-PL' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }

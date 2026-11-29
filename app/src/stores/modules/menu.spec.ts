@@ -24,6 +24,16 @@ describe('MenuManager.items', () => {
         expect(menu.items.value.map((i) => i.key)).toContain('server');
     });
 
+    it('opens video analysis in its own tab, one tab for all analyses', () => {
+        const menu = new MenuManager({});
+        menu.canSeeVideoAnalysis.value = true;
+
+        const item = menu.items.value.find((i) => i.key === 'video-analysis');
+        expect(item?.route).toBe('/analysis');
+        expect(item?.routeExternal).toBe(true);
+        expect(item?.routeWindow).toBe('cloudtak-analysis');
+    });
+
     it('lists a single features entry and ignores a stale devices preference', () => {
         const menu = new MenuManager({});
         menu.preferenceOrder.value = [

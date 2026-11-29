@@ -179,9 +179,9 @@ test('nginx.conf: CSP and HSTS are repeated in the server block and each add_hea
         env: { ...process.env, API_URL: 'https://map.example.com' },
     });
 
-    // server block + `= /` + /admin + /connection + /assets/ + SPA fallback
-    assert.equal(stdout.split(`add_header 'Content-Security-Policy'`).length - 1, 6);
-    assert.equal(stdout.split(`add_header 'Strict-Transport-Security'`).length - 1, 6);
+    // server block + `= /` + /admin + /connection + /analysis + /assets/ + SPA fallback
+    assert.equal(stdout.split(`add_header 'Content-Security-Policy'`).length - 1, 7);
+    assert.equal(stdout.split(`add_header 'Strict-Transport-Security'`).length - 1, 7);
 });
 
 test('nginx.conf: static server configuration', async () => {
@@ -330,6 +330,7 @@ test('nginx.conf: SPA entrypoints and API proxy', async () => {
     assert.ok(stdout.includes('try_files /index.html =404;'));
     assert.ok(stdout.includes('try_files /admin.html =404;'));
     assert.ok(stdout.includes('try_files /connection.html =404;'));
+    assert.ok(stdout.includes('try_files /analysis.html =404;'));
     assert.ok(stdout.includes('try_files $uri $uri.html $uri/ /index.html;'));
 
     assert.ok(stdout.includes(`add_header 'Cache-Control' 'no-store, no-cache, must-revalidate' always;`));

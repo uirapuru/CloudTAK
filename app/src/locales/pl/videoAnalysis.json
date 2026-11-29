@@ -43,5 +43,38 @@
     "previousTitle": "Poprzednie rozpoznanie: {label}",
     "previousWhere": "{at} · {where}",
     "openAnalysis": "Otwórz tamtą analizę",
-    "close": "Zamknij"
+    "close": "Zamknij",
+    "pick": "Wybierz analizę z listy albo uruchom nową.",
+    "soon": "W przygotowaniu.",
+    "watchlist": "Lista szukanych",
+    "headLive": "#{id} {template} · {label} (na żywo)",
+    "headRecording": "#{id} {template} · {label} (nagranie)",
+    "tabs": {
+        "faces": "Twarze",
+        "plates": "Tablice",
+        "objects": "Przedmioty",
+        "count": "Licznik",
+        "motion": "Ruch",
+        "alerts": "Alarmy"
+    },
+    "previewEnded": "Analiza się skończyła. Podgląd na żywo działa tylko w czasie analizy.",
+    "noStream": "Nie udało się otworzyć tej transmisji.",
+    "platesSoon": "Odczytanych tablic nie da się jeszcze tu pokazać. Szukane tablice zgłoszą się w zakładce Alarmy.",
+    "noObjects": "Nie znaleziono jeszcze żadnego przedmiotu.",
+    "confidence": "pewność {pct}%",
+    "count": {
+        "class": "Kto",
+        "in": "Wejścia",
+        "out": "Wyjścia",
+        "person": "Osoby",
+        "vehicle": "Pojazdy"
+    },
+    "noMotion": "Nie wykryto jeszcze ruchu.",
+    "noAlerts": "Ta analiza nie zgłosiła jeszcze alarmu.",
+    "alertKind": {
+        "watch_alert": "Szukany w kadrze",
+        "motion_alert": "Ruch w strefie",
+        "count_alert": "Próg licznika"
+    },
+    "openFrame": "Otwórz całą klatkę"
 }

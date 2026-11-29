@@ -43,5 +43,38 @@
     "previousTitle": "Previous recognition: {label}",
     "previousWhere": "{at} · {where}",
     "openAnalysis": "Open that analysis",
-    "close": "Close"
+    "close": "Close",
+    "pick": "Pick an analysis from the list or start a new one.",
+    "soon": "Coming soon.",
+    "watchlist": "Watchlist",
+    "headLive": "#{id} {template} · {label} (live)",
+    "headRecording": "#{id} {template} · {label} (recording)",
+    "tabs": {
+        "faces": "Faces",
+        "plates": "Plates",
+        "objects": "Objects",
+        "count": "Counter",
+        "motion": "Motion",
+        "alerts": "Alerts"
+    },
+    "previewEnded": "The analysis has ended. The live preview works only while it runs.",
+    "noStream": "Could not open this stream.",
+    "platesSoon": "Read plates cannot be shown here yet. Watched plates are reported in the Alerts tab.",
+    "noObjects": "No objects found yet.",
+    "confidence": "confidence {pct}%",
+    "count": {
+        "class": "Who",
+        "in": "In",
+        "out": "Out",
+        "person": "People",
+        "vehicle": "Vehicles"
+    },
+    "noMotion": "No motion detected yet.",
+    "noAlerts": "This analysis has not raised an alert yet.",
+    "alertKind": {
+        "watch_alert": "Watched subject in view",
+        "motion_alert": "Motion in the zone",
+        "count_alert": "Counter threshold"
+    },
+    "openFrame": "Open the whole frame"
 }
