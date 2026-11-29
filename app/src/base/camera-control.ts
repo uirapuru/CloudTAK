@@ -10,6 +10,10 @@ export type CameraResolution = { name: string; width: number; height: number };
 
 export type CameraCapabilities = {
     control: boolean;
+    /** wtyczka przyjmuje action="stream" (uruchamianie i zatrzymywanie nadawania) */
+    remote: boolean;
+    /** false: znacznik kamery, która nie nadaje */
+    streaming: boolean;
     pan: boolean;
     tilt: boolean;
     zoom: boolean;
@@ -23,7 +27,7 @@ export type CameraResult = { id: string; camera: string; result: 'ok' | 'refused
 
 export type CameraCommand = {
     id: string;
-    action: 'move' | 'zoom' | 'stop' | 'resolution' | 'audio';
+    action: 'move' | 'zoom' | 'stop' | 'resolution' | 'audio' | 'stream';
     pan?: number;
     tilt?: number;
     zoom?: number;
@@ -38,6 +42,13 @@ export const HOLD_REPEAT_MS = 500;
 export const HOLD_AFTER_MS = 300;
 
 export const CAMERA_RESULT_TASK_TYPE = 't-x-taklab-camera-r';
+export const CAMERA_UID_SUFFIX = '-taklab-video';
+
+/**
+ * Wtyczka odpowiada na uruchomienie najpóźniej po 20 s. Po tym czasie bez
+ * odpowiedzi polecenie nie dotarło do telefonu albo odpowiedź zginęła.
+ */
+export const STREAM_RESULT_TIMEOUT_MS = 30_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -51,6 +62,9 @@ export function cameraCapabilities(metadata: unknown): CameraCapabilities | null
     for (const key of ['control', 'pan', 'tilt', 'zoom', 'audio', 'audioOn']) {
         if (typeof raw[key] !== 'boolean') return null;
     }
+    // Starsze zapisy znacznika nie mają remote ani streaming
+    if (raw.remote !== undefined && typeof raw.remote !== 'boolean') return null;
+    if (raw.streaming !== undefined && typeof raw.streaming !== 'boolean') return null;
     if (raw.resolution !== null && typeof raw.resolution !== 'string') return null;
     if (!Array.isArray(raw.resolutions)) return null;
 
@@ -63,6 +77,8 @@ export function cameraCapabilities(metadata: unknown): CameraCapabilities | null
 
     return {
         control: raw.control as boolean,
+        remote: raw.remote === true,
+        streaming: raw.streaming !== false,
         pan: raw.pan as boolean,
         tilt: raw.tilt as boolean,
         zoom: raw.zoom as boolean,
@@ -73,9 +89,26 @@ export function cameraCapabilities(metadata: unknown): CameraCapabilities | null
     };
 }
 
+function hasCameraPermission(permissions: string[]): boolean {
+    return permissions.includes('camera_control') || permissions.includes('administrator');
+}
+
 export function canControl(caps: CameraCapabilities | null, permissions: string[]): boolean {
-    return !!caps?.control
-        && (permissions.includes('camera_control') || permissions.includes('administrator'));
+    return !!caps?.control && hasCameraPermission(permissions);
+}
+
+/** Uruchamianie i zatrzymywanie nadawania; nie zależy od control */
+export function canStartStop(caps: CameraCapabilities | null, permissions: string[]): boolean {
+    return !!caps?.remote && hasCameraPermission(permissions);
+}
+
+/** Znacznik kamery wtyczki TakLab, która teraz nie nadaje (streaming="0") */
+export function isCameraOffAir(metadata: unknown): boolean {
+    return cameraCapabilities(metadata)?.streaming === false;
+}
+
+export function isCameraMarkerUid(uid: string): boolean {
+    return uid.endsWith(CAMERA_UID_SUFFIX) && uid.length > CAMERA_UID_SUFFIX.length;
 }
 
 // Czysty parser: wyniki może podrobić każdy klient TAK, więc UI filtruje je po własnym id
