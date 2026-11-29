@@ -20,7 +20,7 @@ export type CameraCommandData = {
     camera: string;
     command: {
         id: string;
-        action: 'move' | 'zoom' | 'stop' | 'resolution' | 'audio';
+        action: 'move' | 'zoom' | 'stop' | 'resolution' | 'audio' | 'stream';
         pan?: number;
         tilt?: number;
         zoom?: number;
@@ -115,6 +115,11 @@ export function buildCameraCommandCoT(
             break;
         case 'audio':
             if (typeof command.on !== 'boolean') fail('audio on must be a boolean');
+            attributes.on = command.on ? '1' : '0';
+            break;
+        case 'stream':
+            // Uruchomienie (on) albo zatrzymanie nadawania; stop dalej zatrzymuje tylko ruch
+            if (typeof command.on !== 'boolean') fail('stream on must be a boolean');
             attributes.on = command.on ? '1' : '0';
             break;
         default:

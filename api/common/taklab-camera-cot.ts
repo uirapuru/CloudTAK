@@ -5,9 +5,13 @@ import type CoT from '@tak-ps/node-cot';
  *
  * Kontrakt komunikatów jest wspólny z wtyczką (docs/superpowers/plans/2026-11-29-camera-control.md):
  *
- *   <__taklab_camera control="1" pan="1" tilt="1" zoom="0" audio="1" audioOn="0"
+ *   <__taklab_camera control="1" remote="1" streaming="1" pan="1" tilt="1" zoom="0" audio="1" audioOn="0"
  *                    resolution="low" resolutions="low:720x480,high:1440x1080"/>
  *   <__taklab_camera_result id="c1" camera="<uid>-taklab-video" result="refused" reason="..."/>
+ *
+ * remote="1": wtyczka przyjmuje action="stream" (zdalne uruchamianie i zatrzymywanie
+ * nadawania), niezależnie od control. streaming="0": znacznik kamery, która nie nadaje;
+ * brak atrybutu znaczy nadaje (znaczniki wtyczki 0.9).
  *
  * node-cot gubi własne elementy, więc oba są kopiowane do properties.metadata
  * tak jak robi to applyLiveVideoRef.
@@ -30,6 +34,8 @@ export type CameraResolution = { name: string; width: number; height: number };
 
 export type CameraCapabilities = {
     control: boolean;
+    remote: boolean;
+    streaming: boolean;
     pan: boolean;
     tilt: boolean;
     zoom: boolean;
@@ -83,6 +89,9 @@ export function readCameraCapabilities(cot: CoT): CameraCapabilities | null {
 
     return {
         control,
+        // remote i streaming nie zależą od control
+        remote: attrs.remote === '1' || attrs.remote === 1,
+        streaming: !(attrs.streaming === '0' || attrs.streaming === 0),
         pan: flag(attrs.pan),
         tilt: flag(attrs.tilt),
         zoom: flag(attrs.zoom),

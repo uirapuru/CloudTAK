@@ -60,6 +60,18 @@ test('taklab_camera: other actions carry only their own attributes', () => {
     assert.deepEqual(attrsOf({ action: 'resolution', name: 'high', on: true }), { id: 'c2', camera: CAMERA, action: 'resolution', name: 'high' });
     assert.deepEqual(attrsOf({ action: 'audio', on: true }), { id: 'c2', camera: CAMERA, action: 'audio', on: '1' });
     assert.deepEqual(attrsOf({ action: 'audio', on: false }), { id: 'c2', camera: CAMERA, action: 'audio', on: '0' });
+    assert.deepEqual(attrsOf({ action: 'stream', on: true, pan: 1, name: 'low' }), { id: 'c2', camera: CAMERA, action: 'stream', on: '1' });
+    assert.deepEqual(attrsOf({ action: 'stream', on: false }), { id: 'c2', camera: CAMERA, action: 'stream', on: '0' });
+});
+
+test('taklab_camera: serialises a stream command to XML', () => {
+    const xml = CoTParser.to_xml(buildCameraCommandCoT(SENDER, { camera: CAMERA, command: { id: 'c3', action: 'stream', on: true } }, { now: NOW }));
+    const m = /<__taklab_camera_command[^>]*>/.exec(xml);
+    assert.ok(m, xml);
+    for (const part of ['id="c3"', `camera="${CAMERA}"`, 'action="stream"', 'on="1"']) {
+        assert.ok(m[0].includes(part), `${part} in ${m[0]}`);
+    }
+    assert.ok(xml.includes('<dest uid="ANDROID-abc123"'), xml);
 });
 
 test('taklab_camera: rejects', () => {
@@ -75,6 +87,9 @@ test('taklab_camera: rejects', () => {
         ['unknown action', SENDER, move({ action: 'fly' })],
         ['name with markup', SENDER, { camera: CAMERA, command: { id: 'c1', action: 'resolution', name: 'x<y' } }],
         ['on not boolean', SENDER, { camera: CAMERA, command: { id: 'c1', action: 'audio', on: 1 } }],
+        ['stream without on', SENDER, { camera: CAMERA, command: { id: 'c1', action: 'stream' } }],
+        ['stream on as string', SENDER, { camera: CAMERA, command: { id: 'c1', action: 'stream', on: '1' } }],
+        ['stream on as number', SENDER, { camera: CAMERA, command: { id: 'c1', action: 'stream', on: 1 } }],
         ['id with dot', SENDER, move({ id: 'c.1' })],
         ['sender with quote', 'jan"x', move()],
         ['data is a string', SENDER, 'move'],
@@ -109,11 +124,33 @@ test('CoT: __taklab_camera goes to metadata.taklab_camera', () => {
     assert.deepEqual(feat.properties.metadata, {
         other: 1,
         taklab_camera: {
-            control: true, pan: true, tilt: true, zoom: false, audio: true, audioOn: false,
+            control: true, remote: false, streaming: true,
+            pan: true, tilt: true, zoom: false, audio: true, audioOn: false,
             resolution: 'low',
             resolutions: [{ name: 'low', width: 720, height: 480 }, { name: 'high', width: 1440, height: 1080 }],
         },
     });
+});
+
+test('CoT: remote and streaming do not depend on control', () => {
+    const off = readCameraCapabilities(capsCot({ control: '0', remote: '1', streaming: '0', pan: '1' }));
+    assert.equal(off?.control, false);
+    assert.equal(off?.remote, true);
+    assert.equal(off?.streaming, false);
+    assert.equal(off?.pan, false);
+
+    const on = readCameraCapabilities(capsCot({ control: '1', remote: '0', streaming: '1' }));
+    assert.equal(on?.remote, false);
+    assert.equal(on?.streaming, true);
+
+    // Znacznik wtyczki 0.9: bez remote i streaming
+    const old = readCameraCapabilities(capsCot({ control: '1' }));
+    assert.equal(old?.remote, false);
+    assert.equal(old?.streaming, true);
+
+    const odd = readCameraCapabilities(capsCot({ remote: 'yes', streaming: 'no' }));
+    assert.equal(odd?.remote, false);
+    assert.equal(odd?.streaming, true);
 });
 
 test('CoT: broken __taklab_camera changes nothing', () => {
@@ -123,7 +160,7 @@ test('CoT: broken __taklab_camera changes nothing', () => {
     assert.deepEqual(none.properties, {});
 
     const partial = readCameraCapabilities(capsCot({ pan: '1' }));
-    assert.deepEqual(partial, { control: false, pan: false, tilt: false, zoom: false, audio: false, audioOn: false, resolution: null, resolutions: [] });
+    assert.deepEqual(partial, { control: false, remote: false, streaming: true, pan: false, tilt: false, zoom: false, audio: false, audioOn: false, resolution: null, resolutions: [] });
 
     const bad = readCameraCapabilities(capsCot({ control: '1', resolutions: 'low:axb' }));
     assert.deepEqual(bad?.resolutions, []);
