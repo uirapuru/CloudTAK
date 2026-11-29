@@ -547,6 +547,13 @@
                         :edit='is_editable'
                     />
 
+                    <PropertyCameraStream
+                        v-if='cot.properties.metadata'
+                        :key='cot.id'
+                        :uid='cot.id'
+                        :metadata='cot.properties.metadata'
+                    />
+
                     <PropertyVideo
                         v-if='cot.properties.video !== undefined'
                         :key='cot.properties.id'
@@ -677,6 +684,7 @@ import PropertyElevation from './Property/PropertyElevation.vue';
 import PropertyAttachments from './Property/PropertyAttachments.vue';
 import PropertyLinks from './Property/PropertyLinks.vue';
 import PropertyVideo from './Property/PropertyVideo.vue';
+import PropertyCameraStream from './Property/PropertyCameraStream.vue';
 import PropertyTimes from './Property/PropertyTimes.vue';
 import PropertyMetadata from './Property/PropertyMetadata.vue';
 import PropertyGeofence from './Property/PropertyGeofence.vue';
