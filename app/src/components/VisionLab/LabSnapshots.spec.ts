@@ -65,3 +65,28 @@ describe('LabSnapshots', () => {
         expect(w.text()).toContain('Nie ma jeszcze zrzutów');
     });
 });
+
+describe('LabSnapshots: loading and errors', () => {
+    beforeEach(() => {
+        std.mockReset();
+        vi.useFakeTimers();
+        (i18n.global.locale as unknown as { value: string }).value = 'pl';
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('loads thumbnails lazily', async () => {
+        std.mockResolvedValue({ snapshots: [item(5)], notice: null });
+        const w = await mountList();
+        expect(w.get('[data-testid="snapshot-5"] img').attributes('loading')).toBe('lazy');
+    });
+
+    it('shows a failed refresh and tries again', async () => {
+        std.mockRejectedValueOnce(new Error('Usługa analizy wideo nie odpowiada.'));
+        const w = await mountList();
+        expect(w.get('[data-testid="snapshots-error"]').text()).toContain('nie odpowiada');
+        std.mockResolvedValue({ snapshots: [item(5)], notice: null });
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(w.find('[data-testid="snapshots-error"]').exists()).toBe(false);
+        expect(w.find('[data-testid="snapshot-5"]').exists()).toBe(true);
+    });
+});

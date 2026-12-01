@@ -95,8 +95,9 @@ async function take(): Promise<void> {
 <style scoped>
 .snapshot {
     position: absolute;
-    left: 8px;
-    bottom: 8px;
+    top: 8px;
+    right: 8px;
+    flex-direction: row-reverse;
     z-index: 6;
     display: flex;
     align-items: center;

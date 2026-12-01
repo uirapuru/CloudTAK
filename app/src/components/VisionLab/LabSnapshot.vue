@@ -6,6 +6,12 @@
         >
             {{ t("visionLab.snapshots.back") }}
         </RouterLink>
+        <div
+            v-if='error'
+            class='alert alert-danger mt-2'
+            data-testid='snapshot-error'
+            v-text='error'
+        />
         <TablerLoading v-if='!view' />
         <template v-else>
             <div
@@ -47,7 +53,17 @@
                         />
                     </div>
                     <div class='small text-secondary mt-2'>
-                        <span v-text='sourceText' />
+                        <a
+                            v-if='view.source.kind === "recording" && view.source.recording_id'
+                            :href='`/menu/recordings?open=${encodeURIComponent(view.source.recording_id)}`'
+                            target='_blank'
+                            data-testid='source-recording'
+                            v-text='sourceText'
+                        />
+                        <span
+                            v-else
+                            v-text='sourceText'
+                        /> 
                         · <span v-text='t("visionLab.snapshots.by", { who: view.created_by, when: formatTime(view.created_at) })' />
                     </div>
                 </div>
@@ -88,6 +104,14 @@
                                     class='snap-face'
                                     alt=''
                                 >
+                                <img
+                                    v-if='f.match && f.match.thumb_sighting !== null && links[`face-${f.match.thumb_sighting}`]'
+                                    :src='links[`face-${f.match.thumb_sighting}`]'
+                                    class='snap-face'
+                                    data-testid='person-thumb'
+                                    :title='t("visionLab.snapshots.personThumb")'
+                                    alt=''
+                                >
                                 <div class='flex-grow-1 small'>
                                     <div
                                         v-if='f.weak'
@@ -111,8 +135,22 @@
                                             v-for='s in f.sightings'
                                             :key='s.id'
                                             data-testid='sighting'
-                                            v-text='t("visionLab.snapshots.seen", { where: s.stream, when: formatTime(s.ended_at) })'
-                                        />
+                                        >
+                                            <a
+                                                :href='links[`frame-${s.id}`]'
+                                                target='_blank'
+                                                data-testid='sighting-frame'
+                                                v-text='t("visionLab.snapshots.seen", { where: s.stream, when: formatTime(s.ended_at) })'
+                                            />
+                                            <a
+                                                v-if='s.analysis_id !== null'
+                                                class='ms-1'
+                                                :href='analysisPath(s.analysis_id)'
+                                                :target='ANALYSIS_WINDOW'
+                                                data-testid='sighting-analysis'
+                                                v-text='t("visionLab.snapshots.analysis")'
+                                            />
+                                        </li>
                                     </ul>
                                     <span
                                         v-if='f.watched || added[`face-${f.index}`]'
@@ -163,8 +201,22 @@
                                         v-for='s in p.sightings'
                                         :key='s.id'
                                         data-testid='sighting'
-                                        v-text='t("visionLab.snapshots.seen", { where: s.stream, when: formatTime(s.ended_at) })'
-                                    />
+                                    >
+                                        <a
+                                            :href='links[`frame-${s.id}`]'
+                                            target='_blank'
+                                            data-testid='sighting-frame'
+                                            v-text='t("visionLab.snapshots.seen", { where: s.stream, when: formatTime(s.ended_at) })'
+                                        />
+                                        <a
+                                            v-if='s.analysis_id !== null'
+                                            class='ms-1'
+                                            :href='analysisPath(s.analysis_id)'
+                                            :target='ANALYSIS_WINDOW'
+                                            data-testid='sighting-analysis'
+                                            v-text='t("visionLab.snapshots.analysis")'
+                                        />
+                                    </li>
                                 </ul>
                                 <span
                                     v-if='p.watched || added[`plate-${p.index}`]'
@@ -248,9 +300,10 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { TablerLoading } from '@tak-ps/vue-tabler';
 import {
-    deleteSnapshot, getSnapshot, ocrEnabled, ocrSnapshot, snapshotImageUrl, snapshotPath, snapshotWaiting,
-    watchFromSnapshot, type LabSnapshotView, type SnapBox,
+    deleteSnapshot, errorText, getSnapshot, ocrEnabled, ocrSnapshot, sightingImageUrl, snapshotImageUrl, snapshotPath,
+    snapshotWaiting, watchFromSnapshot, type LabSnapshotView, type SnapBox,
 } from '../../base/vision-lab.ts';
+import { ANALYSIS_WINDOW, analysisPath } from '../../base/video-analysis.ts';
 
 const POLL_MS = 3000;
 
@@ -266,6 +319,8 @@ const added = ref<Record<string, boolean>>({});
 const selected = ref('');
 const ocr = ref(false);
 const busy = ref(false);
+const error = ref('');
+const links = ref<Record<string, string>>({});
 let timer: ReturnType<typeof setTimeout> | undefined;
 let stopped = false;
 
@@ -300,25 +355,48 @@ function apply(next: LabSnapshotView): void {
     }
 }
 
-async function load(): Promise<void> {
-    apply(await getSnapshot(id));
-    if (!image.value) image.value = await snapshotImageUrl(id);
-    for (const f of view.value?.faces ?? []) {
-        if (!faceImages.value[f.index]) faceImages.value[f.index] = await snapshotImageUrl(id, f.index);
+async function loadLinks(next: LabSnapshotView): Promise<void> {
+    const sightings = [...next.faces.flatMap((f) => f.sightings), ...next.plates.flatMap((p) => p.sightings)];
+    for (const s of sightings) {
+        if (!links.value[`frame-${s.id}`]) links.value[`frame-${s.id}`] = await sightingImageUrl(s.id, 'frame');
     }
-    schedule();
+    for (const f of next.faces) {
+        const thumb = f.match?.thumb_sighting;
+        if (thumb !== null && thumb !== undefined && !links.value[`face-${thumb}`]) {
+            links.value[`face-${thumb}`] = await sightingImageUrl(thumb, 'face');
+        }
+    }
 }
 
-function schedule(): void {
+async function load(): Promise<void> {
+    try {
+        apply(await getSnapshot(id));
+        error.value = '';
+        if (!image.value) image.value = await snapshotImageUrl(id);
+        for (const f of view.value?.faces ?? []) {
+            if (!faceImages.value[f.index]) faceImages.value[f.index] = await snapshotImageUrl(id, f.index);
+        }
+        if (view.value) await loadLinks(view.value);
+        schedule();
+    } catch (err) {
+        error.value = errorText(err);
+        schedule(true);  // chwilowy błąd: odpytujemy dalej
+    }
+}
+
+function schedule(retry = false): void {
     clearTimeout(timer);
-    if (!stopped && view.value && snapshotWaiting(view.value)) timer = setTimeout(load, POLL_MS);
+    if (!stopped && (retry || (view.value && snapshotWaiting(view.value)))) timer = setTimeout(load, POLL_MS);
 }
 
 async function readText(): Promise<void> {
     busy.value = true;
     try {
         apply(await ocrSnapshot(id));
+        error.value = '';
         schedule();
+    } catch (err) {
+        error.value = errorText(err);
     } finally {
         busy.value = false;
     }
@@ -333,6 +411,9 @@ async function watch(kind: 'face' | 'plate', index: number): Promise<void> {
             : { kind, index, label };
         await watchFromSnapshot(id, body);
         added.value[`${kind}-${index}`] = true;
+        error.value = '';
+    } catch (err) {
+        error.value = errorText(err);
     } finally {
         busy.value = false;
     }
@@ -347,6 +428,8 @@ async function remove(): Promise<void> {
     try {
         await deleteSnapshot(id);
         await router.push(snapshotPath());
+    } catch (err) {
+        error.value = errorText(err);
     } finally {
         busy.value = false;
     }

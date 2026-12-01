@@ -128,3 +128,54 @@ describe('LabSnapshot', () => {
         expect(plateCall[1].body).toMatchObject({ kind: 'plate', index: 0, plate: 'WX 1234B' });
     });
 });
+
+describe('LabSnapshot: links and errors', () => {
+    beforeEach(() => {
+        std.mockReset();
+        resetLabEnabled();
+        vi.useFakeTimers();
+        (i18n.global.locale as unknown as { value: string }).value = 'pl';
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('links the person thumbnail, sighting frames, the analysis and the recording', async () => {
+        const sightings = SIGHTINGS.map((s, i) => ({ ...s, analysis_id: i === 0 ? 31 : null }));
+        respond(snapshot({ faces: [{ ...snapshot().faces[0], sightings }] }));
+        const { w } = await mountView();
+        const face = w.get('[data-testid="face-0"]');
+        expect(face.get('[data-testid="person-thumb"]').attributes('src')).toContain('/api/vision/sightings/1/face.jpg?token=tok');
+        const frame = face.get('[data-testid="sighting"] a[data-testid="sighting-frame"]');
+        expect(frame.attributes('href')).toContain('/api/vision/sightings/1/frame.jpg?token=tok');
+        expect(face.get('[data-testid="sighting-analysis"]').attributes('href')).toBe('/analysis/31');
+        const rec = w.get('[data-testid="source-recording"]');
+        expect(rec.attributes('href')).toBe('/menu/recordings?open=r1');
+        expect(rec.text()).toContain('0:12');
+    });
+
+    it('shows the server error when OCR fails and keeps the buttons usable', async () => {
+        respond(snapshot());
+        const { w } = await mountView();
+        std.mockImplementation(async (url: string) => {
+            if (url === '/api/vision/lab/snapshots/5/ocr') throw new Error('Masz już 3 zadania w kolejce.');
+            throw new Error(`unexpected ${url}`);
+        });
+        await w.get('[data-testid="ocr"]').trigger('click');
+        await flushPromises();
+        expect(w.get('[data-testid="snapshot-error"]').text()).toContain('3 zadania');
+        expect(w.get('[data-testid="ocr"]').attributes('disabled')).toBeUndefined();
+    });
+
+    it('keeps polling after a failed refresh', async () => {
+        respond(snapshot({ state: 'pending' }));
+        await mountView();
+        std.mockImplementation(async (url: string) => {
+            if (url === '/api/vision/lab/snapshots/5') throw new Error('Usługa analizy wideo nie odpowiada.');
+            throw new Error(`unexpected ${url}`);
+        });
+        await vi.advanceTimersByTimeAsync(3000);
+        respond(snapshot());
+        await vi.advanceTimersByTimeAsync(3000);
+        // pierwszy odczyt, nieudany w 3 s i kolejny w 6 s
+        expect(std.mock.calls.filter((c) => c[0] === '/api/vision/lab/snapshots/5')).toHaveLength(3);
+    });
+});

@@ -26,3 +26,13 @@ describe('snapshot button wiring', () => {
         expect(vue).toMatch(/kind: ["']recording["'], recording_id: rec\.id/);
     });
 });
+
+describe('snapshot button position', () => {
+    it('sits in the top right corner, away from player controls at the bottom', () => {
+        const vue = source('./SnapshotButton.vue');
+        const rule = vue.split('.snapshot {')[1].split('}')[0];
+        expect(rule).toContain('top: 8px;');
+        expect(rule).toContain('right: 8px;');
+        expect(rule).not.toContain('bottom:');
+    });
+});

@@ -88,6 +88,8 @@
         "noText": "Nie znaleziono tekstu.",
         "copy": "Kopiuj",
         "delete": "Usuń zrzut",
-        "label": "Ze zrzutu {when}"
+        "label": "Ze zrzutu {when}",
+        "personThumb": "Najlepsze wcześniejsze ujęcie tej osoby",
+        "analysis": "analiza"
     }
 }

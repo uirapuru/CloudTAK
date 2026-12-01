@@ -88,6 +88,8 @@
         "noText": "No text found.",
         "copy": "Copy",
         "delete": "Delete snapshot",
-        "label": "From snapshot {when}"
+        "label": "From snapshot {when}",
+        "personThumb": "Best earlier shot of this person",
+        "analysis": "analysis"
     }
 }

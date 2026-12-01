@@ -276,6 +276,19 @@ export async function snapshotImageUrl(id: number, face?: number): Promise<strin
     return String(url);
 }
 
+/** Face crop or whole frame of an earlier sighting (analysis routes), with the token in the query. */
+export async function sightingImageUrl(id: number, image: 'face' | 'frame'): Promise<string> {
+    const url = stdurl(`/api/vision/sightings/${id}/${image}.jpg`);
+    const token = await getRuntimeToken();
+    if (token) url.searchParams.set('token', token);
+    return String(url);
+}
+
+/** Message of a failed request for the screen. */
+export function errorText(err: unknown): string {
+    return err instanceof Error && err.message ? err.message : String(err);
+}
+
 /** Something on the snapshot still waits: its analysis or its text recognition. */
 export function snapshotWaiting(s: { state: SnapshotState; ocr_state?: SnapshotState | null;
     ocr?: { state: SnapshotState | null } }): boolean {
