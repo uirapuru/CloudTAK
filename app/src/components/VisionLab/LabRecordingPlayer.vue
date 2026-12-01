@@ -17,6 +17,10 @@
                     @loadedmetadata='onMeta'
                 />
                 <LabBoxes :boxes='current[i]?.boxes ?? []' />
+                <SnapshotButton
+                    :video='videos[i] ?? null'
+                    :source='snapshotSource'
+                />
             </div>
         </div>
         <div class='d-flex align-items-center gap-2 mt-2'>
@@ -49,13 +53,18 @@
  * taklab: vision lab recording playback, one video per run (A, B), one shared slider; the
  * boxes come from the saved frames of each run (GET .../frames in windows of WINDOW_MS).
  */
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import SnapshotButton from '../util/video/SnapshotButton.vue';
+import type { SnapshotSource } from '../../base/vision-snapshot.ts';
 import LabBoxes from './LabBoxes.vue';
 import { frameAt, frames as getFrames, type LabFrame } from '../../base/vision-lab.ts';
 
 const WINDOW_MS = 10_000;
 
-const props = defineProps<{ src: string; runIds: number[] }>();
+const props = defineProps<{ src: string; runIds: number[]; recordingId?: string; label?: string }>();
+const snapshotSource = computed<SnapshotSource | null>(() => props.recordingId
+    ? { kind: 'recording', recording_id: props.recordingId, ...(props.label ? { label: props.label } : {}) }
+    : null);
 
 const videos = ref<HTMLVideoElement[]>([]);
 const time = ref(0);

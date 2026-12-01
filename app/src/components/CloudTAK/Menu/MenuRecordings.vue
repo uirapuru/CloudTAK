@@ -282,14 +282,24 @@
                         </div>
 
                         <template v-if='open === rec.id'>
-                            <video
+                            <div
                                 v-if='rec.kind === "video"'
-                                class='w-100 rounded'
-                                controls
-                                playsinline
-                                preload='metadata'
-                                :src='fileSrc(rec)'
-                            />
+                                class='position-relative'
+                            >
+                                <video
+                                    :ref='(el) => { openVideo = el as HTMLVideoElement | null; }'
+                                    class='w-100 rounded'
+                                    controls
+                                    playsinline
+                                    preload='metadata'
+                                    :src='fileSrc(rec)'
+                                />
+                                <!-- taklab: frame snapshot to the vision lab -->
+                                <SnapshotButton
+                                    :video='openVideo'
+                                    :source='{ kind: "recording", recording_id: rec.id, label: rec.name || undefined }'
+                                />
+                            </div>
                             <audio
                                 v-else-if='rec.kind === "voice"'
                                 class='w-100'
@@ -422,6 +432,7 @@ import {
     TablerNone,
 } from '@tak-ps/vue-tabler';
 import MenuTemplate from '../util/MenuTemplate.vue';
+import SnapshotButton from '../../util/video/SnapshotButton.vue';
 import StandardItem from '../util/StandardItem.vue';
 import TranslatedEnum from '../util/TranslatedEnum.vue';
 import { std, stdurl, downloadUrl, getRuntimeToken } from '../../../std.ts';
@@ -480,6 +491,7 @@ const to = ref('');
 const seenAccounts = ref(new Set<string>(initialAccount ? [initialAccount] : []));
 
 const open = ref<string | null>(null);
+const openVideo = ref<HTMLVideoElement | null>(null);
 const details = ref<Record<string, RecordingDetail>>({});
 const renaming = ref<string | null>(null);
 const newName = ref('');

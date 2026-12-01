@@ -58,6 +58,12 @@
                         :latency='playerLatency'
                     />
 
+                    <!-- taklab: frame snapshot to the vision lab -->
+                    <SnapshotButton
+                        :video='videoEl'
+                        :source='snapshotSource'
+                    />
+
                     <div
                         v-if='isBuffering'
                         class='buffering-overlay'
@@ -106,6 +112,8 @@ import '@videojs/html/live-video/skin';
 import { LiveVideoPlayerElement } from '@videojs/html/live-video';
 import Hls from 'hls.js';
 import LiveAnalysisOverlay from './video/LiveAnalysisOverlay.vue';
+import SnapshotButton from './video/SnapshotButton.vue';
+import type { SnapshotSource } from '../../base/vision-snapshot.ts';
 import WhepReader from './video/WhepReader.ts';
 import LiveVideoStats from './video/LiveVideoStats.vue';
 import { useLiveVideoStore } from '../../stores/live-video.ts';
@@ -212,6 +220,7 @@ const serverStream = computed(() => {
 
 // taklab: OTS path for the live analysis overlay, and how far the picture is behind the stream
 const analysisPath = computed(() => props.livePath || serverStream.value?.path || null);
+const snapshotSource = computed<SnapshotSource | null>(() => analysisPath.value ? { kind: 'live', path: analysisPath.value } : null);
 
 function playerLatency(): number {
     if (activeProtocol() !== 'hls') return 0;

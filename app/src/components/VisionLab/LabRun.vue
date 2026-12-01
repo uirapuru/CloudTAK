@@ -29,6 +29,8 @@
                 v-if='runs[0].source_kind === "recording" && recordingSrc'
                 :src='recordingSrc'
                 :run-ids='runs.map((r) => r.id)'
+                :recording-id='runs[0].source.recording_id'
+                :label='runs[0].source.label'
             />
             <div
                 v-else-if='runs[0].source_kind === "live"'

@@ -52,5 +52,12 @@
         "differentSources": "The runs have different sources"
     },
     "chooseTwo": "Select two runs of the same source.",
-    "noStream": "The stream is not live now."
+    "noStream": "The stream is not live now.",
+    "snapshot": {
+        "take": "Frame snapshot",
+        "saved": "Snapshot saved in the lab.",
+        "open": "Open",
+        "noFrame": "This frame cannot be captured.",
+        "failed": "The snapshot could not be saved."
+    }
 }

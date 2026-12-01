@@ -52,5 +52,12 @@
         "differentSources": "Przebiegi mają różne źródła"
     },
     "chooseTwo": "Zaznacz dwa przebiegi tego samego źródła.",
-    "noStream": "Transmisja teraz nie nadaje."
+    "noStream": "Transmisja teraz nie nadaje.",
+    "snapshot": {
+        "take": "Zrzut klatki",
+        "saved": "Zrzut zapisany w laboratorium.",
+        "open": "Otwórz",
+        "noFrame": "Nie da się zrobić zrzutu tej klatki.",
+        "failed": "Nie udało się zapisać zrzutu."
+    }
 }
