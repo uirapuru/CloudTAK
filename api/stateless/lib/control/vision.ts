@@ -614,20 +614,20 @@ export class VisionControl {
      * enabled=false for anyone who cannot use it: feature off, not an administrator, older OTS.
      * lab=true only when OTS says the vision lab is on for this environment (taklab, 2026-11-29).
      */
-    async status(auth: CertAuth): Promise<{ enabled: boolean; lab: boolean }> {
+    async status(auth: CertAuth): Promise<{ enabled: boolean; lab: boolean; ocr: boolean }> {
         let res: Response;
         try {
             res = await this.request('/status', auth);
         } catch {
-            return { enabled: false, lab: false };
+            return { enabled: false, lab: false, ocr: false };
         }
         if (!res.ok) {
             await res.body?.cancel().catch(() => undefined);
-            return { enabled: false, lab: false };
+            return { enabled: false, lab: false, ocr: false };
         }
-        const body = await res.json().catch(() => null) as { enabled?: unknown; lab?: unknown } | null;
+        const body = await res.json().catch(() => null) as { enabled?: unknown; lab?: unknown; ocr?: unknown } | null;
         const enabled = body?.enabled === true;
-        return { enabled, lab: enabled && body?.lab === true };
+        return { enabled, lab: enabled && body?.lab === true, ocr: enabled && body?.ocr === true };
     }
 
     async sources(auth: CertAuth): Promise<{ live: LiveSource[]; recordings: RecordingSource[] }> {
@@ -788,7 +788,7 @@ export class VisionControl {
         await this.pipeJpeg(`/analyses/${safeNumber(id)}/persons/${safeNumber(person)}/thumb.jpg`, auth, res);
     }
 
-    private async pipeJpeg(path: string, auth: CertAuth, res: ExpressResponse): Promise<void> {
+    protected async pipeJpeg(path: string, auth: CertAuth, res: ExpressResponse): Promise<void> {
         const upstream = await VisionControl.check(await this.request(path, auth, { accept: 'image/jpeg' }));
         res.status(200);
         res.setHeader('content-type', 'image/jpeg');

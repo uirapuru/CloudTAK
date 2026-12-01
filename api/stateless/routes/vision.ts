@@ -75,7 +75,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         name: 'Video Analysis Status',
         group: 'Vision',
         description: 'enabled=true only for an OTS administrator of an environment with video analysis',
-        res: Type.Object({ enabled: Type.Boolean(), lab: Type.Boolean() }),
+        res: Type.Object({ enabled: Type.Boolean(), lab: Type.Boolean(), ocr: Type.Boolean() }),
     }, async (req, res) => {
         try {
             res.json(await control.status(await auth(req)));

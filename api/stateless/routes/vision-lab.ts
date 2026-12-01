@@ -1,11 +1,11 @@
 import { Type } from '@sinclair/typebox';
-import { Num, Run, Template, TemplateBody, Side, Runs, Templates, Frames, LiveFrame, Compare } from '../lib/control/vision-lab-types.js';
+import { Num, Obj, Run, Template, TemplateBody, Side, Runs, Templates, Frames, LiveFrame, Compare } from '../lib/control/vision-lab-types.js';
 import Schema from '@openaddresses/batch-schema';
 import Err from '@openaddresses/batch-error';
 import Auth from '../../common/auth.js';
 import { authenticatedProfile } from '../../common/control/profile.js';
 import type ConfigStateless from '../config.js';
-import { VisionLabControl, labRunBody, labTemplateBody } from '../lib/control/vision-lab.js';
+import { VisionLabControl, labRunBody, labSnapshotBody, labSnapshotWatchBody, labTemplateBody } from '../lib/control/vision-lab.js';
 
 // taklab: vision lab (separate /lab page). OTS administrators only; OTS checks the role.
 // Every field of a body is listed: batch-schema drops properties the schema does not name.
@@ -169,6 +169,136 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     }, async (req, res) => {
         try {
             res.json(await control.labCompare(await auth(req), req.query.a, req.query.b));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    // -- zrzuty klatek (spec 2026-12-01-vision-lab-snapshots) --------------------------------
+    const SnapshotBody = Type.Object({
+        jpeg_b64: Type.String({ maxLength: 3 * 1024 * 1024 }),
+        source: Type.Object({
+            kind: Type.Union([Type.Literal('live'), Type.Literal('recording')]),
+            path: Type.Optional(Type.String({ maxLength: 200 })),
+            recording_id: Type.Optional(Type.String({ maxLength: 36 })),
+            t_ms: Type.Optional(Type.Number({ minimum: 0 })),
+            label: Type.Optional(Type.String({ maxLength: 200 })),
+        }),
+        captured_at: Type.Optional(Type.Number()),
+    });
+    const WatchBody = Type.Object({
+        kind: Type.Union([Type.Literal('face'), Type.Literal('plate')]),
+        index: Type.Integer({ minimum: 0 }),
+        label: Type.Optional(Type.String({ maxLength: 200 })),
+        plate: Type.Optional(Type.String({ maxLength: 20 })),
+    });
+
+    await schema.get('/vision/lab/snapshots', {
+        name: 'List Vision Lab Snapshots',
+        group: 'VisionLab',
+        res: Obj,
+    }, async (req, res) => {
+        try {
+            res.json(await control.labSnapshots(await auth(req)));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.post('/vision/lab/snapshots', {
+        name: 'Add Vision Lab Snapshot',
+        group: 'VisionLab',
+        description: 'Frame grabbed in a video player (JPEG as base64); OTS adds the author and the source account',
+        body: SnapshotBody,
+        res: Obj,
+    }, async (req, res) => {
+        try {
+            res.status(201).json(await control.labSnapshotAdd(await auth(req), labSnapshotBody(req.body)));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/lab/snapshots/:id', {
+        name: 'Get Vision Lab Snapshot',
+        group: 'VisionLab',
+        params: Type.Object({ id: Num }),
+        res: Obj,
+    }, async (req, res) => {
+        try {
+            res.json(await control.labSnapshot(await auth(req), req.params.id));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.delete('/vision/lab/snapshots/:id', {
+        name: 'Delete Vision Lab Snapshot',
+        group: 'VisionLab',
+        params: Type.Object({ id: Num }),
+        res: Type.Object({ status: Type.Integer(), message: Type.String() }),
+    }, async (req, res) => {
+        try {
+            await control.labSnapshotDelete(await auth(req), req.params.id);
+            res.json({ status: 200, message: 'Zrzut usunięty' });
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/lab/snapshots/:id/image.jpg', {
+        name: 'Vision Lab Snapshot Image',
+        group: 'VisionLab',
+        params: Type.Object({ id: Num }),
+        query: Type.Object({ token: Type.Optional(Type.String()) }),
+        security: Auth.security({ token: true }),
+    }, async (req, res) => {
+        try {
+            // Token in the query: <img src> cannot send headers.
+            await control.labSnapshotImage(await auth(req), req.params.id, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.get('/vision/lab/snapshots/:id/faces/:index.jpg', {
+        name: 'Vision Lab Snapshot Face',
+        group: 'VisionLab',
+        params: Type.Object({ id: Num, index: Num }),
+        query: Type.Object({ token: Type.Optional(Type.String()) }),
+        security: Auth.security({ token: true }),
+    }, async (req, res) => {
+        try {
+            await control.labSnapshotFace(await auth(req), req.params.id, req.params.index, res);
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.post('/vision/lab/snapshots/:id/ocr', {
+        name: 'Read Vision Lab Snapshot Text',
+        group: 'VisionLab',
+        description: 'Text recognition of the snapshot through the OCR queue of the environment (not archived)',
+        params: Type.Object({ id: Num }),
+        res: Obj,
+    }, async (req, res) => {
+        try {
+            res.json(await control.labSnapshotOcr(await auth(req), req.params.id));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
+
+    await schema.post('/vision/lab/snapshots/:id/watch', {
+        name: 'Watch From Vision Lab Snapshot',
+        group: 'VisionLab',
+        params: Type.Object({ id: Num }),
+        body: WatchBody,
+        res: Obj,
+    }, async (req, res) => {
+        try {
+            res.status(201).json(await control.labSnapshotWatch(await auth(req), req.params.id,
+                labSnapshotWatchBody(req.body)));
         } catch (err) {
             Err.respond(err, res);
         }

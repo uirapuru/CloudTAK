@@ -107,12 +107,56 @@ test('templates, patch and delete call OTS', async () => {
 
 test('status carries lab only when OTS says so', async () => {
     const yes = new VisionControl(() => 'https://o/');
-    yes.transport = async () => json({ enabled: true, lab: true });
-    assert.deepEqual(await yes.status(AUTH), { enabled: true, lab: true });
+    yes.transport = async () => json({ enabled: true, lab: true, ocr: false });
+    assert.deepEqual(await yes.status(AUTH), { enabled: true, lab: true, ocr: false });
     const old = new VisionControl(() => 'https://o/');
     old.transport = async () => json({ enabled: true });
-    assert.deepEqual(await old.status(AUTH), { enabled: true, lab: false });
+    assert.deepEqual(await old.status(AUTH), { enabled: true, lab: false, ocr: false });
     const no = new VisionControl(() => 'https://o/');
     no.transport = async () => json({ error: 'x' }, 403);
-    assert.deepEqual(await no.status(AUTH), { enabled: false, lab: false });
+    assert.deepEqual(await no.status(AUTH), { enabled: false, lab: false, ocr: false });
+});
+
+test('labSnapshotBody keeps jpeg, source and time; refuses bad shapes', async () => {
+    const { labSnapshotBody } = await import('../stateless/lib/control/vision-lab.js');
+    const live = { jpeg_b64: 'AAAA', source: { kind: 'live', path: 'alice', label: 'Kamera' }, captured_at: 5 };
+    assert.deepEqual(labSnapshotBody(live), live);
+    const rec = { jpeg_b64: 'AAAA', source: { kind: 'recording', recording_id: 'r1', t_ms: 1200 } };
+    assert.deepEqual(labSnapshotBody(rec), rec);
+    assert.throws(() => labSnapshotBody({ source: live.source }));
+    assert.throws(() => labSnapshotBody({ jpeg_b64: 'AAAA', source: { kind: 'live' } }));
+    assert.throws(() => labSnapshotBody({ jpeg_b64: 'AAAA', source: { kind: 'recording', recording_id: 'r1' } }));
+    assert.throws(() => labSnapshotBody({ jpeg_b64: 'A'.repeat(3 * 1024 * 1024 + 1), source: live.source }));
+});
+
+test('snapshot calls go to the lab snapshot paths', async () => {
+    const { control, seen } = fake((s) => {
+        if (s.method === 'DELETE') return new Response(null, { status: 204 });
+        if (s.url.endsWith('/lab/snapshots') && s.method === 'GET') return json({ snapshots: [{ id: 5 }], notice: null });
+        return json({ id: 5, state: 'done' }, s.method === 'POST' && s.url.endsWith('/lab/snapshots') ? 201 : 200);
+    });
+    const list = await control.labSnapshots(AUTH);
+    assert.deepEqual(list, { snapshots: [{ id: 5 }], notice: null });
+    await control.labSnapshotAdd(AUTH, { jpeg_b64: 'AAAA', source: { kind: 'live', path: 'alice' } });
+    await control.labSnapshot(AUTH, '5');
+    await control.labSnapshotOcr(AUTH, '5');
+    await control.labSnapshotWatch(AUTH, '5', { kind: 'plate', index: 0, label: 'Auto', plate: 'WX1' });
+    await control.labSnapshotDelete(AUTH, '5');
+    assert.deepEqual(seen.map((s) => `${s.method} ${s.url.replace('https://public-ots:8443/api/taklab/vision', '')}`), [
+        'GET /lab/snapshots', 'POST /lab/snapshots', 'GET /lab/snapshots/5', 'POST /lab/snapshots/5/ocr',
+        'POST /lab/snapshots/5/watch', 'DELETE /lab/snapshots/5',
+    ]);
+    assert.deepEqual(JSON.parse(String(seen[1].body)), { jpeg_b64: 'AAAA', source: { kind: 'live', path: 'alice' } });
+    assert.deepEqual(JSON.parse(String(seen[4].body)), { kind: 'plate', index: 0, label: 'Auto', plate: 'WX1' });
+});
+
+test('snapshot image and face crop are piped as JPEG', async () => {
+    const { control, seen } = fake(() => new Response(null, { status: 200, headers: { 'content-type': 'image/jpeg' } }));
+    const headers: Record<string, string> = {};
+    const res = { status() { return res; }, setHeader(k: string, v: string) { headers[k] = v; }, end() { /* */ } };
+    await control.labSnapshotImage(AUTH, '5', res as never);
+    await control.labSnapshotFace(AUTH, '5', '1', res as never);
+    assert.deepEqual(seen.map((s) => s.url.replace('https://public-ots:8443/api/taklab/vision', '')),
+        ['/lab/snapshots/5/image.jpg', '/lab/snapshots/5/faces/1.jpg']);
+    assert.equal(headers['content-type'], 'image/jpeg');
 });

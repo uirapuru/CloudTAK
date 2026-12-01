@@ -1,6 +1,7 @@
 import Err from '@openaddresses/batch-error';
 import { VisionControl, safeNumber } from './vision.js';
 import type { CertAuth } from './recordings.js';
+import type { Response as ExpressResponse } from 'express';
 import type { LabCompareOut, LabFramesOut, LabLiveOut, LabRunOut, LabRunsOut, LabTemplateOut, LabTemplatesOut } from './vision-lab-types.js';
 
 // taklab: vision lab (docs/superpowers/specs/2026-11-29-vision-lab-design.md in ~/taklab).
@@ -25,6 +26,15 @@ export type LabTemplateBody = {
 };
 
 const MAX_ERRORS_TEXT = 1000;
+// zrzut klatki: JPEG do 2 MB jako base64 (o 1/3 dłuższy); usługa sprawdza rozmiar po zdekodowaniu
+const MAX_SNAPSHOT_B64 = 3 * 1024 * 1024;
+
+export type LabSnapshotSource = { kind: 'live'; path: string; label?: string }
+    | { kind: 'recording'; recording_id: string; t_ms: number; label?: string };
+
+export type LabSnapshotBody = { jpeg_b64: string; source: LabSnapshotSource; captured_at?: number };
+
+export type LabSnapshotWatchBody = { kind: 'face' | 'plate'; index: number; label?: string; plate?: string };
 
 /** One JSON object from OTS, passed on as is (the route schemas name the fields). */
 export type Json = Record<string, unknown>;
@@ -62,6 +72,36 @@ export function labRunBody(raw: unknown): LabRunBody {
     }
     const body: LabRunBody = { source, a: side(raw.a), b: raw.b === undefined || raw.b === null ? null : side(raw.b) };
     if (typeof raw.duration_s === 'number' && Number.isFinite(raw.duration_s)) body.duration_s = raw.duration_s;
+    return body;
+}
+
+export function labSnapshotBody(raw: unknown): LabSnapshotBody {
+    if (!isObject(raw) || typeof raw.jpeg_b64 !== 'string' || !raw.jpeg_b64 || raw.jpeg_b64.length > MAX_SNAPSHOT_B64) {
+        throw new Err(400, null, 'Złe zdjęcie zrzutu');
+    }
+    const src = isObject(raw.source) ? raw.source : null;
+    const label = src && typeof src.label === 'string' ? { label: src.label.slice(0, 200) } : {};
+    let source: LabSnapshotSource;
+    if (src?.kind === 'live' && typeof src.path === 'string' && src.path) {
+        source = { kind: 'live', path: src.path, ...label };
+    } else if (src?.kind === 'recording' && typeof src.recording_id === 'string' && src.recording_id
+        && typeof src.t_ms === 'number' && Number.isFinite(src.t_ms) && src.t_ms >= 0) {
+        source = { kind: 'recording', recording_id: src.recording_id, t_ms: Math.floor(src.t_ms), ...label };
+    } else {
+        throw new Err(400, null, 'Wybierz transmisję albo nagranie');
+    }
+    const body: LabSnapshotBody = { jpeg_b64: raw.jpeg_b64, source };
+    if (typeof raw.captured_at === 'number' && Number.isFinite(raw.captured_at)) body.captured_at = raw.captured_at;
+    return body;
+}
+
+export function labSnapshotWatchBody(raw: unknown): LabSnapshotWatchBody {
+    if (!isObject(raw) || (raw.kind !== 'face' && raw.kind !== 'plate') || !Number.isInteger(raw.index)) {
+        throw new Err(400, null, 'Wybierz twarz albo tablicę');
+    }
+    const body: LabSnapshotWatchBody = { kind: raw.kind, index: raw.index as number };
+    if (typeof raw.label === 'string') body.label = raw.label.slice(0, 200);
+    if (typeof raw.plate === 'string') body.plate = raw.plate.slice(0, 20);
     return body;
 }
 
@@ -159,5 +199,41 @@ export class VisionLabControl extends VisionControl {
 
     async labCompare(auth: CertAuth, a: string | number, b: string | number): Promise<LabCompareOut> {
         return await this.labOut<LabCompareOut>(`/compare?a=${safeNumber(a)}&b=${safeNumber(b)}`, auth);
+    }
+
+    // -- zrzuty klatek (spec 2026-12-01-vision-lab-snapshots) ----------------------------
+    async labSnapshots(auth: CertAuth): Promise<Json> {
+        const body = await this.labJson('/snapshots', auth);
+        return { snapshots: list(body.snapshots), notice: body.notice ?? null };
+    }
+
+    async labSnapshotAdd(auth: CertAuth, body: LabSnapshotBody): Promise<Json> {
+        return this.labJson('/snapshots', auth, { method: 'POST', body });
+    }
+
+    async labSnapshot(auth: CertAuth, id: string | number): Promise<Json> {
+        return this.labJson(`/snapshots/${safeNumber(id)}`, auth);
+    }
+
+    async labSnapshotOcr(auth: CertAuth, id: string | number): Promise<Json> {
+        return this.labJson(`/snapshots/${safeNumber(id)}/ocr`, auth, { method: 'POST' });
+    }
+
+    async labSnapshotWatch(auth: CertAuth, id: string | number, body: LabSnapshotWatchBody): Promise<Json> {
+        return this.labJson(`/snapshots/${safeNumber(id)}/watch`, auth, { method: 'POST', body });
+    }
+
+    async labSnapshotDelete(auth: CertAuth, id: string | number): Promise<void> {
+        const res = await VisionLabControl.checkLab(await this.request(`/lab/snapshots/${safeNumber(id)}`, auth,
+            { method: 'DELETE' }));
+        await res.body?.cancel().catch(() => undefined);
+    }
+
+    async labSnapshotImage(auth: CertAuth, id: string | number, res: ExpressResponse): Promise<void> {
+        await this.pipeJpeg(`/lab/snapshots/${safeNumber(id)}/image.jpg`, auth, res);
+    }
+
+    async labSnapshotFace(auth: CertAuth, id: string | number, index: string | number, res: ExpressResponse): Promise<void> {
+        await this.pipeJpeg(`/lab/snapshots/${safeNumber(id)}/faces/${safeNumber(index)}.jpg`, auth, res);
     }
 }
