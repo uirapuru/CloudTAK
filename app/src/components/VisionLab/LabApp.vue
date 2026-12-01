@@ -27,6 +27,9 @@
                 <RouterLink to='/lab/templates'>
                     {{ t("visionLab.templates") }}
                 </RouterLink>
+                <RouterLink to='/lab/snapshots'>
+                    {{ t("visionLab.snapshots.tab") }}
+                </RouterLink>
             </nav>
             <main class='flex-grow-1 overflow-auto'>
                 <RouterView />

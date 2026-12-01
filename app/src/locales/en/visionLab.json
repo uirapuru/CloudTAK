@@ -59,5 +59,35 @@
         "open": "Open",
         "noFrame": "This frame cannot be captured.",
         "failed": "The snapshot could not be saved."
+    },
+    "snapshots": {
+        "tab": "Snapshots",
+        "hint": "Take a snapshot with the camera button in a video player (map window, video wall, recordings).",
+        "none": "No snapshots yet",
+        "counts": "People: {persons} · faces: {faces} · plates: {plates}",
+        "state": {
+            "pending": "analysis waiting",
+            "done": "done",
+            "failed": "analysis failed"
+        },
+        "back": "← All snapshots",
+        "by": "taken by {who}, {when}",
+        "nothing": "Nothing found.",
+        "persons": "People in the snapshot: {n}",
+        "weak": "Face too weak to compare.",
+        "person": "Person {n}",
+        "match": "{name}, {percent}% match",
+        "unknown": "Unknown person.",
+        "seen": "{where}, {when}",
+        "watched": "On the watch list",
+        "watch": "Add to watch list",
+        "vehicle": "Known vehicle: {plate}",
+        "ocr": "Read text (OCR)",
+        "ocrOff": "OCR unavailable",
+        "ocrPending": "Reading…",
+        "noText": "No text found.",
+        "copy": "Copy",
+        "delete": "Delete snapshot",
+        "label": "From snapshot {when}"
     }
 }

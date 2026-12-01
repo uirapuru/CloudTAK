@@ -31,6 +31,16 @@ const router = VueRouter.createRouter({
                 name: 'lab-templates',
                 component: () => import('../../components/VisionLab/LabTemplates.vue'),
             },{
+                path: 'snapshots',
+                name: 'lab-snapshots',
+                component: () => import('../../components/VisionLab/LabSnapshots.vue'),
+            },
+            {
+                path: 'snapshots/:id(\\d+)',
+                name: 'lab-snapshot',
+                component: () => import('../../components/VisionLab/LabSnapshot.vue'),
+            },
+            {
                 // query: a, b (run ids); before :id so "compare" is not read as a number
                 path: 'compare',
                 name: 'lab-compare',

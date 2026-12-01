@@ -4,7 +4,7 @@
  * OTS administrators of an environment with the lab only; OTS and the vision service decide.
  * API: CloudTAK /api/vision/lab/* -> OTS /api/taklab/vision/lab/* -> taklab-vision /v1/env/lab/*.
  */
-import { std } from '../std.ts';
+import { std, stdurl, getRuntimeToken } from '../std.ts';
 
 export const LAB_PATH = '/lab';
 export const LAB_WINDOW = 'cloudtak-lab';
@@ -86,21 +86,33 @@ export type LabFrame = { t_ms: number; boxes: LabBox[]; engine_ms: number | null
 
 export type LabNotice = { level: 'warning' | 'info'; text: string } | null;
 
-let enabledOnce: Promise<boolean> | null = null;
+let statusOnce: Promise<{ lab: boolean; ocr: boolean }> | null = null;
+
+function labStatus(): Promise<{ lab: boolean; ocr: boolean }> {
+    if (!statusOnce) {
+        statusOnce = std('/api/vision/status')
+            .then((s) => {
+                const body = s as { lab?: unknown; ocr?: unknown };
+                return { lab: body.lab === true, ocr: body.lab === true && body.ocr === true };
+            })
+            .catch(() => ({ lab: false, ocr: false }));
+    }
+    return statusOnce;
+}
 
 /** Any failure means "hide it"; asked once per page load. */
-export function labEnabled(): Promise<boolean> {
-    if (!enabledOnce) {
-        enabledOnce = std('/api/vision/status')
-            .then((s) => (s as { lab?: unknown }).lab === true)
-            .catch(() => false);
-    }
-    return enabledOnce;
+export async function labEnabled(): Promise<boolean> {
+    return (await labStatus()).lab;
+}
+
+/** Text recognition of snapshots (the OCR queue of the environment); asked with the lab status. */
+export async function ocrEnabled(): Promise<boolean> {
+    return (await labStatus()).ocr;
 }
 
 /** For tests. */
 export function resetLabEnabled(): void {
-    enabledOnce = null;
+    statusOnce = null;
 }
 
 export function labPath(id?: unknown): string {
@@ -205,4 +217,67 @@ export function frameAt(list: LabFrame[], tMs: number): LabFrame | null {
         found = f;
     }
     return found;
+}
+
+// -- frame snapshots (spec 2026-12-01-vision-lab-snapshots) ----------------------------------
+export type SnapshotState = 'pending' | 'done' | 'failed';
+/** Box as fractions of the image: [x1, y1, x2, y2]. */
+export type SnapBox = [number, number, number, number];
+export type SnapSighting = { id: number; stream: string; stream_account: string | null; started_at: string;
+    ended_at: string; stream_offset_s: number | null; analysis_id: number | null };
+export type SnapFace = { index: number; box: SnapBox; quality: number; weak: boolean; watched: boolean;
+    match: { person_id: number; number: number; name: string | null; percent: number; thumb_sighting: number | null } | null;
+    sightings: SnapSighting[] };
+export type SnapPlate = { index: number; box: SnapBox; text: string; confidence: number; watched: boolean;
+    vehicle: { id: number; plate: string; name: string | null } | null; sightings: SnapSighting[] };
+export type SnapSource = { kind: 'live' | 'recording'; path?: string; recording_id?: string; t_ms?: number; label?: string };
+export type LabSnapshotItem = { id: number; state: SnapshotState; source: SnapSource; created_at: string;
+    created_by: string; persons_count: number; faces_count: number; plates_count: number;
+    ocr_state: SnapshotState | null };
+export type LabSnapshotView = { id: number; state: SnapshotState; error: string | null; width: number; height: number;
+    source: SnapSource; captured_at: string | null; created_by: string; created_at: string; persons: SnapBox[];
+    persons_count: number; faces: SnapFace[]; plates: SnapPlate[];
+    ocr: { state: SnapshotState | null; text: string | null; error: string | null; job?: string | null };
+    notice?: LabNotice };
+
+export function snapshotPath(id?: unknown): string {
+    const value = typeof id === 'number' ? String(id) : id;
+    return typeof value === 'string' && /^\d{1,9}$/.test(value) ? `${LAB_PATH}/snapshots/${value}` : `${LAB_PATH}/snapshots`;
+}
+
+export async function listSnapshots(): Promise<{ snapshots: LabSnapshotItem[]; notice: LabNotice }> {
+    const body = await std('/api/vision/lab/snapshots') as { snapshots?: LabSnapshotItem[]; notice?: LabNotice };
+    return { snapshots: Array.isArray(body.snapshots) ? body.snapshots : [], notice: body.notice ?? null };
+}
+
+export async function getSnapshot(id: number): Promise<LabSnapshotView> {
+    return await std(`/api/vision/lab/snapshots/${id}`) as LabSnapshotView;
+}
+
+export async function ocrSnapshot(id: number): Promise<LabSnapshotView> {
+    return await std(`/api/vision/lab/snapshots/${id}/ocr`, { method: 'POST' }) as LabSnapshotView;
+}
+
+export async function watchFromSnapshot(id: number, body: { kind: 'face' | 'plate'; index: number; label: string;
+    plate?: string }): Promise<void> {
+    await std(`/api/vision/lab/snapshots/${id}/watch`, { method: 'POST', body });
+}
+
+export async function deleteSnapshot(id: number): Promise<void> {
+    await std(`/api/vision/lab/snapshots/${id}`, { method: 'DELETE' });
+}
+
+/** Image address for <img src> (the token goes in the query). */
+export async function snapshotImageUrl(id: number, face?: number): Promise<string> {
+    const url = stdurl(face === undefined ? `/api/vision/lab/snapshots/${id}/image.jpg`
+        : `/api/vision/lab/snapshots/${id}/faces/${face}.jpg`);
+    const token = await getRuntimeToken();
+    if (token) url.searchParams.set('token', token);
+    return String(url);
+}
+
+/** Something on the snapshot still waits: its analysis or its text recognition. */
+export function snapshotWaiting(s: { state: SnapshotState; ocr_state?: SnapshotState | null;
+    ocr?: { state: SnapshotState | null } }): boolean {
+    return s.state === 'pending' || (s.ocr_state ?? s.ocr?.state) === 'pending';
 }

@@ -59,5 +59,35 @@
         "open": "Otwórz",
         "noFrame": "Nie da się zrobić zrzutu tej klatki.",
         "failed": "Nie udało się zapisać zrzutu."
+    },
+    "snapshots": {
+        "tab": "Zrzuty",
+        "hint": "Zrzut zrobisz przyciskiem z aparatem w odtwarzaczu wideo (okno na mapie, video wall, nagrania).",
+        "none": "Nie ma jeszcze zrzutów",
+        "counts": "Osoby: {persons} · twarze: {faces} · tablice: {plates}",
+        "state": {
+            "pending": "analiza czeka",
+            "done": "gotowe",
+            "failed": "analiza nie wyszła"
+        },
+        "back": "← Wszystkie zrzuty",
+        "by": "zrzut: {who}, {when}",
+        "nothing": "Nic nie wykryto.",
+        "persons": "Osoby na zrzucie: {n}",
+        "weak": "Twarz za słaba do porównania.",
+        "person": "Osoba {n}",
+        "match": "{name}, zgodność {percent}%",
+        "unknown": "Nieznana osoba.",
+        "seen": "{where}, {when}",
+        "watched": "Na liście obserwowanych",
+        "watch": "Dodaj do obserwowanych",
+        "vehicle": "Pojazd znany: {plate}",
+        "ocr": "Odczytaj tekst (OCR)",
+        "ocrOff": "OCR niedostępny",
+        "ocrPending": "Odczyt trwa…",
+        "noText": "Nie znaleziono tekstu.",
+        "copy": "Kopiuj",
+        "delete": "Usuń zrzut",
+        "label": "Ze zrzutu {when}"
     }
 }
