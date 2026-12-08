@@ -250,6 +250,11 @@ const router = VueRouter.createRouter({
                     name: 'home-menu-history',
                     component: () => import('./components/CloudTAK/Menu/MenuHistory.vue')
                 },{
+                    // taklab: wideorozmowy i prywatne grupy głosowe (rozmowy bezpośrednie)
+                    path: 'calls',
+                    name: 'home-menu-calls',
+                    component: () => import('./components/CloudTAK/Menu/MenuCalls.vue')
+                },{
                     path: 'voice',
                     name: 'home-menu-voice',
                     component: () => import('./components/CloudTAK/Menu/MenuVoice.vue')

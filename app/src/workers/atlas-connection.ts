@@ -14,6 +14,7 @@ import type { SyncTriggerReason, SyncTriggerBody } from '../utils/events.ts';
 import type { SyncEvent } from './atlas-sync.ts';
 import type { Feature, Import, Chat } from '../types.ts';
 import { cameraResultOf } from '../base/camera-control.ts';
+import { rtcMessageOf, RTC_TASK_TYPE } from '../base/rtc/message.ts';
 import { wt } from '../base/worker-i18n.ts';
 
 const RECONNECT_BACKOFF_STEP_MS = 5000;
@@ -362,6 +363,10 @@ export default class AtlasConnection {
                     this.atlas.postMessage({
                         type: WorkerMessageType.Channel_Change
                     });
+                } else if (task.properties.type === RTC_TASK_TYPE) {
+                    // Rozmowy bezpośrednie: nic nie trafia do bazy ani na mapę
+                    const rtc = rtcMessageOf(task);
+                    if (rtc) this.atlas.postMessage({ type: WorkerMessageType.Rtc_Message, body: rtc });
                 } else if (cameraResultOf(task)) {
                     this.atlas.postMessage({
                         type: WorkerMessageType.Camera_Result,

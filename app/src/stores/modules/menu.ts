@@ -20,6 +20,7 @@ import {
     IconAffiliate,
     IconHistory,
     IconMicrophone,
+    IconPhone,
     IconQrcode,
     IconMovie,
     IconNotebook,
@@ -270,6 +271,15 @@ export default class MenuManager {
                 tooltip: 'Chats',
                 description: 'Open chat threads and history',
                 icon: IconMessage,
+            },
+            {
+                // taklab: wideorozmowy i prywatne grupy głosowe bezpośrednio między urządzeniami
+                key: 'calls',
+                label: 'Rozmowy',
+                route: '/menu/calls',
+                tooltip: 'Rozmowy',
+                description: 'Wideorozmowa z wybraną osobą i prywatne grupy głosowe',
+                icon: IconPhone,
             },
             {
                 // taklab: rejestr głosu (historia, odsłuch, transkrypcje, raport)

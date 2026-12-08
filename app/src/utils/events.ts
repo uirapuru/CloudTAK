@@ -48,6 +48,9 @@ export enum WorkerMessageType {
     // taklab: odpowiedź wtyczki ATAK na polecenie kamery, body CameraResult
     Camera_Result = 'camera:result',
 
+    // taklab: sygnalizacja rozmów bezpośrednich podpisana przez OTS, body RtcMessage
+    Rtc_Message = 'taklab:rtc:message',
+
     Feature_Update = 'cloudtak:feature:update',
     // taklab: strefa niebezpieczna zmieniona przez usera, body { id, before, after }
     Danger_Zone_Changed = 'taklab:danger-zone:changed',
