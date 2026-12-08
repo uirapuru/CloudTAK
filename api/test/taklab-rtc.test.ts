@@ -27,7 +27,7 @@ const STAMP = { _attributes: { username: 'ola' } };
 
 test('taklab_rtc: builds an event addressed only to dest, without a sender stamp', async () => {
     const cot = buildRtcCoT(FROM, msg(), { now: NOW });
-    const xml = await CoTParser.to_xml(cot);
+    const xml = CoTParser.to_xml(cot);
     assert.match(xml, /type="t-x-taklab-rtc"/);
     assert.match(xml, /<dest uid="ANDROID-abc123"\/>/);
     assert.match(xml, /kind="invite"/);
@@ -94,7 +94,7 @@ test('taklab_rtc: ICE section from the OTS plugin settings', async () => {
 
 test('taklab_rtc: the sender comes from the connection, not from the browser payload', async () => {
     const cot = buildRtcCoT(FROM, msg({ from: 'ANDROID-founder' }), { now: NOW });
-    const xml = await CoTParser.to_xml(cot);
+    const xml = CoTParser.to_xml(cot);
     assert.match(xml, /from="ANDROID-CloudTAK-jan"/);
     assert.doesNotMatch(xml, /ANDROID-founder/);
 });
