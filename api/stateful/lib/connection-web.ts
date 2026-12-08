@@ -7,6 +7,7 @@ import { ConnectionClient } from './connection-pool.js';
 import { ProfileChatStatus, WebSocket_Event } from '../../common/enums.js';
 import { buildTaklabMapCoT } from './taklab-map.js';
 import { buildCameraCommandCoT } from './taklab-camera.js';
+import { attachRtcCap, buildRtcCoT } from '../../common/taklab-rtc-cot.js';
 import { attachRoutePlan } from '../../common/taklab-route-cot.js';
 import { rawDataToString } from '../../common/stringify.js';
 
@@ -131,16 +132,28 @@ export class ConnectionWebSocket {
                         const cot = buildCameraCommandCoT(client.config.uid(), msg.data);
 
                         await client.tak.write([cot], { stripFlow: true });
+                    } else if (msg.type === 'taklab_rtc') {
+                        // Direct-call signalling: OTS delivers it only to <dest uid> in a
+                        // shared group, stores nothing and stamps the sender account
+                        const cot = buildRtcCoT(msg.data);
+
+                        await client.tak.write([cot], { stripFlow: true });
                     } else {
                         const feat = msg.data as Static<typeof Feature.Feature>;
 
                         const cot = await CoTParser.from_geojson(feat);
                         attachRoutePlan(cot, feat);
+                        // The tab's own position advertises direct calls; a closed tab
+                        // sends no position and goes stale, i.e. "unavailable"
+                        const takv = (feat.properties as { takv?: { platform?: string } } | undefined)?.takv;
+                        if (takv?.platform === 'CloudTAK' && feat.properties?.type?.startsWith('a-')) attachRtcCap(cot);
 
                         void client.tak.write([cot], { stripFlow: true });
                     }
                 } catch (err) {
-                    console.warn('Warning: Validation Error on WebSocket CoT message:', rawDataToString(data), err);
+                    // Direct-call signalling carries SDP with device addresses: never log its body
+                    const raw = rawDataToString(data);
+                    console.warn('Warning: Validation Error on WebSocket CoT message:', raw.includes('"taklab_rtc"') ? '[taklab_rtc]' : raw, err);
                     this.ws.send(JSON.stringify({
                         type: 'Error',
                         properties: {
