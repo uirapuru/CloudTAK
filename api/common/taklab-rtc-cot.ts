@@ -83,10 +83,13 @@ function mergeMetadata(feat: { properties: Record<string, unknown> }, key: strin
     feat.properties.metadata = { ...(existing && typeof existing === 'object' ? existing : {}), [key]: value };
 }
 
-/** Sprawdź komunikat z przeglądarki i zbuduj CoT; nadawca przeglądarki nie podpisuje się sam. */
-export function buildRtcCoT(raw: unknown, opts: { now?: Date } = {}): CoT {
+/**
+ * Sprawdź komunikat z przeglądarki i zbuduj CoT. Nadawcę (`from`) wyznacza połączenie,
+ * nie przeglądarka: pole `from` z wiadomości jest pomijane. Podpis konta dokłada OTS.
+ */
+export function buildRtcCoT(from: string, raw: unknown, opts: { now?: Date } = {}): CoT {
     if (!isObject(raw)) fail('message must be an object');
-    const { dest, kind, session, from, callsign, data } = raw;
+    const { dest, kind, session, callsign, data } = raw;
     if (!uidOk(dest)) fail('dest is invalid');
     if (!uidOk(from)) fail('from is invalid');
     if (dest === from) fail('dest equals from');
@@ -161,6 +164,7 @@ export function applyRtcCap(cot: CoT, feat: { properties: Record<string, unknown
 /** Własne położenie karty CloudTAK: znacznik „umiem rozmawiać”. */
 export function attachRtcCap(cot: CoT): void {
     const detail = (cot.raw.event.detail || {}) as Record<string, unknown>;
-    detail[RTC_CAP_ELEMENT] = { _attributes: { v: RTC_VERSION } };
+    // CloudTAK umie i wideorozmowę, i grupę: wtyczka pokazuje kontakt tylko z video="1"
+    detail[RTC_CAP_ELEMENT] = { _attributes: { v: RTC_VERSION, video: '1', group: '1' } };
     cot.raw.event.detail = detail as typeof cot.raw.event.detail;
 }

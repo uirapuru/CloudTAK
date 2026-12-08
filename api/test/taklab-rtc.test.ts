@@ -26,7 +26,7 @@ const BODY = { _attributes: { v: '1', kind: 'offer', session: 's1', from: DEST, 
 const STAMP = { _attributes: { username: 'ola' } };
 
 test('taklab_rtc: builds an event addressed only to dest, without a sender stamp', async () => {
-    const cot = buildRtcCoT(msg(), { now: NOW });
+    const cot = buildRtcCoT(FROM, msg(), { now: NOW });
     const xml = await CoTParser.to_xml(cot);
     assert.match(xml, /type="t-x-taklab-rtc"/);
     assert.match(xml, /<dest uid="ANDROID-abc123"\/>/);
@@ -37,13 +37,13 @@ test('taklab_rtc: builds an event addressed only to dest, without a sender stamp
 });
 
 test('taklab_rtc: rejects bad input', () => {
-    assert.throws(() => buildRtcCoT(msg({ kind: 'ring' })), /kind/);
-    assert.throws(() => buildRtcCoT(msg({ session: 'a b' })), /session/);
-    assert.throws(() => buildRtcCoT(msg({ dest: 'x"y' })), /dest/);
-    assert.throws(() => buildRtcCoT(msg({ dest: FROM })), /dest/);
-    assert.throws(() => buildRtcCoT(msg({ data: '<x>' })), /data/);
-    assert.throws(() => buildRtcCoT(msg({ data: 'A'.repeat(40000) })), /data/);
-    assert.throws(() => buildRtcCoT(null), /object/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ kind: 'ring' })), /kind/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ session: 'a b' })), /session/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ dest: 'x"y' })), /dest/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ dest: FROM })), /dest/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ data: '<x>' })), /data/);
+    assert.throws(() => buildRtcCoT(FROM, msg({ data: 'A'.repeat(40000) })), /data/);
+    assert.throws(() => buildRtcCoT(FROM, null), /object/);
 });
 
 test('taklab_rtc: reads a stamped message', () => {
@@ -69,6 +69,7 @@ test('taklab_rtc: metadata for the browser', () => {
 test('taklab_rtc: capability marker round trip', () => {
     const cot = incoming({}, 'a-f-G-U-C');
     attachRtcCap(cot);
+    assert.deepEqual((cot.raw.event.detail as Record<string, unknown>).__taklab_rtc_cap, { _attributes: { v: '1', video: '1', group: '1' } });
     const feat = { properties: {} as Record<string, unknown> };
     applyRtcCap(cot, feat);
     assert.deepEqual(feat.properties.metadata, { taklab_rtc_cap: true });
@@ -89,4 +90,11 @@ test('taklab_rtc: ICE section from the OTS plugin settings', async () => {
         { urls: ['stun:turn.taklab.eu:3478'] },
         { urls: ['turn:turn.taklab.eu:3478?transport=udp'], username: '1:public:jan', credential: 'c' },
     ], expires: 1 });
+});
+
+test('taklab_rtc: the sender comes from the connection, not from the browser payload', async () => {
+    const cot = buildRtcCoT(FROM, msg({ from: 'ANDROID-founder' }), { now: NOW });
+    const xml = await CoTParser.to_xml(cot);
+    assert.match(xml, /from="ANDROID-CloudTAK-jan"/);
+    assert.doesNotMatch(xml, /ANDROID-founder/);
 });

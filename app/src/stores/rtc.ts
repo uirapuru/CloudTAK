@@ -23,7 +23,11 @@ import type { Member, PrivateGroup } from '../base/rtc/groups.ts';
 export const GATHER_MS = 3_000;
 export const DISCONNECTED_MS = 10_000;
 export const GROUP_TICK_MS = 15_000;
-const DEDUPE_MS = 60_000;
+// Karty powtarzają tę samą wiadomość w ciągu milisekund. Dłuższe okno połknęłoby
+// powtórzoną odmowę lub pożegnanie z kolejnego cyklu grupy (co 15 s).
+const DEDUPE_MS = 5_000;
+/** Para grupy, która nie połączyła się w tym czasie, jest zamykana i ponawiana w następnym cyklu. */
+const PENDING_MS = 20_000;
 const COUNT_DIRECT = 'taklab.rtc.count.direct';
 const COUNT_RELAY = 'taklab.rtc.count.relay';
 
@@ -111,6 +115,7 @@ export const useRtcStore = defineStore('rtc', () => {
 
     const peers = new Map<string, GroupPeer>();
     const pendingPeers = new Set<string>();
+    const pendingSince = new Map<string, number>();
     const relayCounted = new Set<string>();
     let available = new Set<string>();
     let floor: FloorControl | null = null;
@@ -271,8 +276,13 @@ export const useRtcStore = defineStore('rtc', () => {
         try {
             stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: true });
         } catch {
-            machine?.onMediaFailed('camera-busy');
-            return;
+            // Komputer bez kamery: rozmawia głosem, a obraz rozmówcy i tak odbiera
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            } catch {
+                machine?.onMediaFailed('camera-busy');
+                return;
+            }
         }
         if (!machine || machine.phase === 'idle') {
             for (const t of stream.getTracks()) t.stop();
@@ -284,6 +294,7 @@ export const useRtcStore = defineStore('rtc', () => {
         const conn = new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
         pc = conn;
         for (const t of stream.getTracks()) conn.addTrack(t, stream);
+        if (!stream.getVideoTracks().length) conn.addTransceiver('video', { direction: 'recvonly' });
         const remote = new MediaStream();
         remoteStream.value = remote;
         conn.ontrack = (e) => {
@@ -600,6 +611,7 @@ export const useRtcStore = defineStore('rtc', () => {
         };
         peers.set(uid, peer);
         pendingPeers.add(uid);
+        pendingSince.set(uid, Date.now());
         return peer;
     }
 
@@ -650,6 +662,7 @@ export const useRtcStore = defineStore('rtc', () => {
             peers.delete(uid);
         }
         pendingPeers.delete(uid);
+        pendingSince.delete(uid);
         relayCounted.delete(uid);
         connectedPeers.value = connectedPeers.value.filter((x) => x !== uid);
         floor?.onPeerGone(uid);
@@ -662,7 +675,9 @@ export const useRtcStore = defineStore('rtc', () => {
     }
 
     function onFloor(uid: string, json: string): void {
-        if (!floor) return;
+        const g = activeGroup();
+        // nadawać może tylko połączony członek aktywnej grupy
+        if (!floor || !g || !hasMember(g, uid) || !connectedPeers.value.includes(uid)) return;
         try {
             const o = JSON.parse(json) as { t?: string; on?: boolean; at?: number };
             if (o.t !== 'talk') return;
@@ -671,6 +686,8 @@ export const useRtcStore = defineStore('rtc', () => {
             if (wasTalking && !floor.amTalking()) {
                 talking.value = false;
                 setGroupMic(false);
+                // reszta grupy musi wiedzieć, że przegrany już nie nadaje
+                sendFloor({ t: 'talk', on: false });
                 groupNotice.value = `Kanał zajęty: nadaje ${talkerName()}`;
             }
             talker.value = talkerName();
@@ -692,6 +709,10 @@ export const useRtcStore = defineStore('rtc', () => {
         if (!leader.value || !book) return;
         await refreshContacts().catch(() => []);
         for (const uid of available) book.onSeen(uid);
+        const now = Date.now();
+        for (const [uid, since] of [...pendingSince]) {
+            if (pendingPeers.has(uid) && now - since >= PENDING_MS) closePeer(uid);
+        }
         await connectMissing();
     }
 

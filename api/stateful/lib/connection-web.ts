@@ -135,7 +135,7 @@ export class ConnectionWebSocket {
                     } else if (msg.type === 'taklab_rtc') {
                         // Direct-call signalling: OTS delivers it only to <dest uid> in a
                         // shared group, stores nothing and stamps the sender account
-                        const cot = buildRtcCoT(msg.data);
+                        const cot = buildRtcCoT(client.config.uid(), msg.data);
 
                         await client.tak.write([cot], { stripFlow: true });
                     } else {
