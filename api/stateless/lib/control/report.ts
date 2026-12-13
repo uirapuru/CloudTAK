@@ -7,6 +7,8 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { Response as ExpressResponse } from 'express';
 
 const TIMEOUT_MS = 15_000;
+/** A 7-day window of a busy exercise takes the service a few seconds. */
+const TIMELINE_TIMEOUT_MS = 60_000;
 /** Reports are capped at a few MB; the limit covers the whole transfer. */
 const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 
@@ -14,10 +16,11 @@ const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 const PASSED_HEADERS = ['content-type', 'content-length', 'content-disposition'];
 
 /** Statuses of the report service whose Polish message the browser should see. */
-const PASSED_STATUSES = new Set([400, 404, 409, 429, 503]);
+const PASSED_STATUSES = new Set([400, 403, 404, 409, 429, 503]);
 
 const FALLBACK: Record<number, string> = {
     400: 'Nieprawidłowe zamówienie raportu.',
+    403: 'Konto nie istnieje w OTS.',
     404: 'Nie ma takiego raportu.',
     409: 'Raport nie jest jeszcze gotowy.',
     429: 'Masz już 3 raporty w kolejce. Poczekaj, aż któryś się skończy.',
@@ -162,6 +165,14 @@ export class ReportControl {
                 console.error(`Report download broken: ${kind}`);
             }
         }
+    }
+
+    /** One window of the map timeline (taklab report service GET /api/v1/timeline), as the service sent it. */
+    async timeline(user: string, since: string, until: string, step?: number): Promise<unknown> {
+        const query = new URLSearchParams({ since, until });
+        if (step !== undefined) query.set('step', String(step));
+        const res = await this.request(`/api/v1/timeline?${query}`, user, { timeout: TIMELINE_TIMEOUT_MS });
+        return await res.json();
     }
 
     /** Job ids are 32 hex characters; anything else never reaches the service path. */

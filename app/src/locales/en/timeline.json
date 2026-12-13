@@ -1,0 +1,20 @@
+{
+    "title": "Map timeline",
+    "menu": "Map timeline",
+    "menuDescription": "Scroll the map back: who was where and what stood on the map",
+    "time": "Moment on the timeline",
+    "speed": "Playback speed",
+    "window": "Window length",
+    "hours": "{n} h",
+    "days": "{n} days",
+    "live": "Live",
+    "liveHint": "Back to the live map",
+    "close": "Close the timeline",
+    "play": "Play",
+    "pause": "Pause",
+    "slider": "Move in time",
+    "loading": "Loading map history…",
+    "empty": "The server has no positions or objects in this window.",
+    "incomplete": "Some history is unavailable. The map shows only positions and objects that passed through the server.",
+    "badTime": "Pick a moment inside the slider's window."
+}

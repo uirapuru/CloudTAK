@@ -10,6 +10,13 @@ const toAnalysisScreen: VueRouter.NavigationGuardWithThis<undefined> = (to) => {
 };
 const Nothing = { render: () => null };
 
+// taklab: the map timeline is a bar over the map, not a menu panel - open it and close the menu.
+const toMapTimeline: VueRouter.NavigationGuardWithThis<undefined> = async () => {
+    const { timelineOpen } = await import('./base/map-timeline.ts');
+    timelineOpen.value = true;
+    return { path: '/' };
+};
+
 const router = VueRouter.createRouter({
     history: VueRouter.createWebHistory(),
     routes: [
@@ -275,6 +282,11 @@ const router = VueRouter.createRouter({
                     path: 'video-analysis/:id',
                     name: 'home-menu-video-analysis-view',
                     beforeEnter: toAnalysisScreen,
+                    component: Nothing
+                },{
+                    path: 'timeline',
+                    name: 'home-menu-timeline',
+                    beforeEnter: toMapTimeline,
                     component: Nothing
                 },{
                     path: 'report',

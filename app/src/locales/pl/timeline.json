@@ -1,0 +1,20 @@
+{
+    "title": "Oś czasu mapy",
+    "menu": "Oś czasu mapy",
+    "menuDescription": "Przewiń mapę wstecz: kto gdzie był i co stało na mapie",
+    "time": "Chwila na osi czasu",
+    "speed": "Prędkość odtwarzania",
+    "window": "Długość okna",
+    "hours": "{n} h",
+    "days": "{n} dni",
+    "live": "Na żywo",
+    "liveHint": "Wróć do bieżącej mapy",
+    "close": "Zamknij oś czasu",
+    "play": "Odtwórz",
+    "pause": "Wstrzymaj",
+    "slider": "Przesuń w czasie",
+    "loading": "Pobieram historię mapy…",
+    "empty": "W tym przedziale serwer nie ma pozycji ani obiektów.",
+    "incomplete": "Część historii jest niedostępna. Mapa pokazuje tylko pozycje i obiekty, które przeszły przez serwer.",
+    "badTime": "Wybierz chwilę z przedziału na suwaku."
+}

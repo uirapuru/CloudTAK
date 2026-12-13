@@ -12,6 +12,7 @@ import {
     ReportJobSchema,
     ReportListSchema,
 } from '../lib/control/report.js';
+import { toBrowser } from '../lib/control/timeline.js';
 
 export default async function router(schema: Schema, config: ConfigStateless) {
     // The account sent to the report service is always the OTS username of the
@@ -20,6 +21,26 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         const user = await Auth.as_user(config, req);
         return user.email;
     }
+
+    await schema.get('/timeline', {
+        name: 'Get Map Timeline',
+        group: 'Report',
+        description: 'What stood on the map over at most 7 days, filtered for the caller: device tracks and versions of markers, routes and shapes as Features',
+        query: Type.Object({
+            since: Type.String({ maxLength: 40, description: 'ISO 8601 with time zone' }),
+            until: Type.String({ maxLength: 40, description: 'ISO 8601 with time zone; at most 7 days after since' }),
+            step: Type.Optional(Type.Integer({ minimum: 1, maximum: 86400, description: 'Seconds between track points; the service may raise it' })),
+        }),
+    }, async (req, res) => {
+        try {
+            const user = await account(req);
+            const raw = await reportControl.timeline(user, req.query.since, req.query.until, req.query.step);
+            res.setHeader('Cache-Control', 'no-store');
+            res.json(await toBrowser(raw));
+        } catch (err) {
+            Err.respond(err, res);
+        }
+    });
 
     await schema.post('/report', {
         name: 'Create Mission Report',

@@ -292,6 +292,16 @@ export default class MenuManager {
                 requiresVoiceHistory: true,
             },
             {
+                // taklab: oś czasu mapy - stan mapy w dowolnej chwili z ostatnich 7 dni (usługa raportów)
+                key: 'timeline',
+                label: 'Oś czasu mapy',
+                route: '/menu/timeline',
+                tooltip: 'Oś czasu mapy',
+                description: 'Przewiń mapę wstecz: kto gdzie był i co stało na mapie',
+                icon: IconHistory,
+                requiresReport: true,
+            },
+            {
                 // taklab: raport z przebiegu ćwiczenia (środowisko albo feed), PDF i TXT
                 key: 'report',
                 label: 'Raport misji',

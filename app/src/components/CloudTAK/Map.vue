@@ -95,6 +95,8 @@
             <PluginPane v-if='mode === "Default" && !isDrawing' />
             <!-- taklab: przycisk PTT i odsłuch kanału głosowego (rejestr głosu) -->
             <PttButton v-if='mapStore.isMapLoaded && mode === "Default" && !isDrawing' />
+            <!-- taklab: oś czasu mapy (historia z serwera zamiast bieżących obiektów) -->
+            <MapTimeline v-if='mapStore.isMapLoaded && timelineOpen' />
             <div
                 v-if='mapStore.selected.size'
                 class='position-absolute'
@@ -375,6 +377,8 @@ import { useI18n } from 'vue-i18n';
 import GPSPanel from './GPSPanel/GPSPanel.vue';
 import PluginPane from './PluginPane.vue';
 import PttButton from './PttButton.vue';
+import MapTimeline from './MapTimeline.vue';
+import { timelineOpen } from '../../base/map-timeline.ts';
 import LiveVideoBadge from './util/LiveVideoBadge.vue';
 import LiveVideoLayer from './util/LiveVideoLayer.vue';
 import LiveVideoToasts from './util/LiveVideoToasts.vue';
