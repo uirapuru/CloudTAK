@@ -25,6 +25,10 @@ WORKDIR $HOME
 
 ARG API_URL
 ARG WEB_PLUGINS
+# Sterta Node dla lint/check/build aplikacji: domyślne ~2 GB nie wystarcza
+# (OOM przy budowie taklab44, 13 XII 2026). ARG, nie ENV: dotyczy tylko
+# budowania, nie działającego kontenera.
+ARG NODE_OPTIONS=--max-old-space-size=4096
 
 RUN apk add --no-cache git libstdc++ python3 make bash g++ openssl postgresql-client grep wget unzip perf
 
