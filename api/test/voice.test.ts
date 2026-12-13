@@ -101,3 +101,37 @@ test('deleteRecordings: history accounts only, DELETE with ids, nothing sent oth
     assert.deepEqual(await control.deleteRecordings('administrator', '1,2'), { deleted: 2 });
     assert.deepEqual(calls, [{ url: 'http://voice.test:8080/api/v1/recordings?ids=1%2C2', method: 'DELETE' }]);
 });
+
+test('history: "*" lets every account in, VOICE_HISTORY_BLOCKED removes accounts (case-insensitive, trimmed)', () => {
+    const control = new VoiceControl();
+    process.env.VOICE_HISTORY_USERS = '*';
+    delete process.env.VOICE_HISTORY_BLOCKED;
+    assert.equal(control.canSeeHistory('anyone'), true);
+
+    process.env.VOICE_HISTORY_BLOCKED = ' a@b , other ';
+    assert.equal(control.canSeeHistory('A@B'), false);
+    assert.equal(control.canSeeHistory(' OTHER '), false);
+    assert.equal(control.canSeeHistory('c@d'), true);
+
+    process.env.VOICE_HISTORY_USERS = 'a@b,c@d';
+    assert.equal(control.canSeeHistory('c@d'), true);
+    assert.equal(control.canSeeHistory('A@B'), false);
+    assert.equal(control.canSeeHistory('x@y'), false);
+
+    process.env.VOICE_HISTORY_USERS = '';
+    process.env.VOICE_HISTORY_BLOCKED = '';
+    assert.equal(control.canSeeHistory('c@d'), false);
+
+    delete process.env.VOICE_HISTORY_USERS;
+    delete process.env.VOICE_HISTORY_BLOCKED;
+});
+
+test('requireHistory: 403 with the exact message for a blocked account', () => {
+    const control = new VoiceControl();
+    process.env.VOICE_HISTORY_USERS = '*';
+    process.env.VOICE_HISTORY_BLOCKED = 'a@b';
+    assert.throws(() => control.requireHistory('A@B'), (err: { status: number; message: string }) =>
+        err.status === 403 && err.message === 'Historia głosu jest wyłączona dla tego konta.');
+    delete process.env.VOICE_HISTORY_USERS;
+    delete process.env.VOICE_HISTORY_BLOCKED;
+});

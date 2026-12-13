@@ -32,7 +32,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
         description: 'State of the taklab voice log: channels, current speaker, whether the caller may see the history; {enabled: false} when not installed',
         // Every field listed: batch-schema drops properties the schema does not
         // name, and without "history" the Voice menu stayed hidden even for the
-        // administrator (public, 23 XI 2026).
+        // account allowed to see the history (public, 23 XI 2026).
         res: Type.Object({
             enabled: Type.Boolean(),
             history: Type.Optional(Type.Boolean()),

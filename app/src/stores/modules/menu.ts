@@ -57,7 +57,7 @@ export type MenuItemConfig = {
     requiresSystemAdmin?: boolean;
     /** taklab: system admin or role_admin (Admin → Users) */
     requiresAdminAccess?: boolean;
-    /** taklab: only accounts allowed to see the voice log history (VOICE_HISTORY_USERS). */
+    /** taklab: accounts that may see the voice log history (VOICE_HISTORY_USERS minus VOICE_HISTORY_BLOCKED). */
     requiresVoiceHistory?: boolean;
     /** taklab: only OTS administrators (OTS account list with QR codes). */
     requiresOtsAdmin?: boolean;
@@ -130,7 +130,7 @@ export default class MenuManager {
         const isAgencyAdmin = await ProfileConfig.get('agency_admin');
         this.isAgencyAdmin.value = (isAgencyAdmin?.value && isAgencyAdmin.value.length > 0) || false;
 
-        // taklab: the Voice menu (history) is for the environment administrator only.
+        // taklab: the Voice menu (history): everyone except blocked accounts; the server decides (history flag).
         std('/api/voice/status').then((status) => {
             const s = status as { enabled?: boolean; history?: boolean };
             this.canSeeVoiceHistory.value = Boolean(s.enabled && s.history);

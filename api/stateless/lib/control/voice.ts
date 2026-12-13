@@ -43,22 +43,28 @@ export class VoiceControl {
     fetch: typeof fetch = globalThis.fetch;
 
     /**
-     * Accounts that may see the history, play and download recordings
-     * (VOICE_HISTORY_USERS, comma separated; taklab decision of 23 XI 2026:
-     * only the environment administrator). Empty = nobody. Live listening
-     * and PTT on the map are for everyone - that is the radio, not history.
+     * Who may see the history, play and download recordings. Taklab decision
+     * of 13 XII 2026 (replaces the 23 XI one, "administrator only"): everyone
+     * except the blocked accounts. An account sees it when VOICE_HISTORY_USERS
+     * (comma separated) holds "*" or the account, and VOICE_HISTORY_BLOCKED
+     * does not hold it. Case and surrounding spaces do not matter; an empty
+     * VOICE_HISTORY_USERS = nobody. Live listening and PTT on the map are for
+     * everyone - that is the radio, not history.
      */
     canSeeHistory(user: string): boolean {
-        const allowed = (process.env.VOICE_HISTORY_USERS || '')
+        const list = (name: string): string[] => (process.env[name] || '')
             .split(',')
             .map(u => u.trim().toLowerCase())
             .filter(Boolean);
-        return allowed.includes(user.trim().toLowerCase());
+        const account = user.trim().toLowerCase();
+        const allowed = list('VOICE_HISTORY_USERS');
+        if (!allowed.includes('*') && !allowed.includes(account)) return false;
+        return !list('VOICE_HISTORY_BLOCKED').includes(account);
     }
 
     requireHistory(user: string): void {
         if (!this.canSeeHistory(user)) {
-            throw new Err(403, null, 'Historia głosu jest dostępna tylko dla administratora środowiska');
+            throw new Err(403, null, 'Historia głosu jest wyłączona dla tego konta.');
         }
     }
 
