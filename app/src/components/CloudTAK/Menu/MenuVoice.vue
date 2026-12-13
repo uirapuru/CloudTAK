@@ -5,7 +5,7 @@
     >
         <template #buttons>
             <TablerIconButton
-                v-if='enabled && items.length'
+                v-if='isAdmin && items.length'
                 :title='selecting ? t("taklab.voice.endSelecting") : t("taklab.voice.startSelecting")'
                 @click='toggleSelecting'
             >
@@ -15,7 +15,7 @@
                 />
             </TablerIconButton>
             <TablerIconButton
-                v-if='enabled'
+                v-if='isAdmin'
                 :title='t("taklab.voice.downloadReport")'
                 @click='downloadReport'
             >
@@ -96,7 +96,10 @@
                             type='datetime-local'
                         />
                     </div>
-                    <div class='col-12 d-flex justify-content-end'>
+                    <div
+                        v-if='isAdmin'
+                        class='col-12 d-flex justify-content-end'
+                    >
                         <button
                             class='btn btn-sm'
                             :disabled='!items.length'
@@ -201,7 +204,7 @@
                                 />
                             </TablerIconButton>
                             <TablerIconButton
-                                v-if='!selecting'
+                                v-if='isAdmin && !selecting'
                                 :title='t("taklab.voice.deleteRecording")'
                                 @click='askDelete([rec.id])'
                             >
@@ -316,6 +319,7 @@ import { std, stdurl, downloadUrl, getRuntimeToken } from '../../../std.ts';
 import {
     ALL_CHANNELS,
     type VoiceRecording,
+    canAdmin,
     type VoiceStatus,
     rangeQuery,
     mergeNewest,
@@ -358,6 +362,7 @@ const channelOptions = computed(() => {
     ];
 });
 
+const isAdmin = computed(() => canAdmin(status.value));
 const speaking = computed(() => speakingNow(status.value));
 
 const range = computed(() => rangeQuery(channel.value, from.value, to.value));

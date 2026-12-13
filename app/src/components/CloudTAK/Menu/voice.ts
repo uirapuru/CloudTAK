@@ -18,6 +18,8 @@ export type VoiceRecording = {
 
 export type VoiceStatus = {
     enabled: boolean;
+    /** Deleting and the ZIP export: environment administrators only (VOICE_ADMIN_USERS). */
+    admin?: boolean;
     channels?: Array<{ name: string; users?: string[]; speaking?: string | null }>;
 };
 
@@ -79,4 +81,9 @@ export function deleteQuestion(n: number): string {
 export function withoutIds(items: VoiceRecording[], ids: number[]): VoiceRecording[] {
     const gone = new Set(ids);
     return items.filter((r) => !gone.has(r.id));
+}
+
+/** Delete and full export controls are shown only when the server says admin. */
+export function canAdmin(status: VoiceStatus): boolean {
+    return Boolean(status.enabled && status.admin);
 }

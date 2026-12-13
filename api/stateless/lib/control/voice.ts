@@ -62,6 +62,28 @@ export class VoiceControl {
         return !list('VOICE_HISTORY_BLOCKED').includes(account);
     }
 
+    /**
+     * Who may delete recordings and export the ZIP. Taklab decision of
+     * 13 XII 2026: only the accounts listed in VOICE_ADMIN_USERS (comma
+     * separated, case and spaces do not matter, empty = nobody; "*" means
+     * every account, same as in VOICE_HISTORY_USERS) AND allowed to see the
+     * history at all. Listing and playback stay for every history account.
+     */
+    canAdminHistory(user: string): boolean {
+        if (!this.canSeeHistory(user)) return false;
+        const admins = (process.env.VOICE_ADMIN_USERS || '')
+            .split(',')
+            .map(u => u.trim().toLowerCase())
+            .filter(Boolean);
+        return admins.includes('*') || admins.includes(user.trim().toLowerCase());
+    }
+
+    requireAdminHistory(user: string): void {
+        if (!this.canAdminHistory(user)) {
+            throw new Err(403, null, 'Usuwanie i eksport nagrań są dostępne tylko dla administratora środowiska.');
+        }
+    }
+
     requireHistory(user: string): void {
         if (!this.canSeeHistory(user)) {
             throw new Err(403, null, 'Historia głosu jest wyłączona dla tego konta.');
@@ -109,7 +131,7 @@ export class VoiceControl {
     async status(user: string): Promise<{ enabled: boolean } & Record<string, unknown>> {
         if (!this.baseUrl()) return { enabled: false };
         const body = await (await this.request('/api/v1/status', user)).json() as Record<string, unknown>;
-        return { ...body, enabled: true, history: this.canSeeHistory(user) };
+        return { ...body, enabled: true, history: this.canSeeHistory(user), admin: this.canAdminHistory(user) };
     }
 
     async recordings(user: string, q: VoiceQuery): Promise<{ items: VoiceRecording[] }> {
@@ -123,13 +145,13 @@ export class VoiceControl {
     }
 
     async export(user: string, q: VoiceQuery, res: ExpressResponse): Promise<void> {
-        this.requireHistory(user);
+        this.requireAdminHistory(user);
         await this.pipe(await this.request(`/api/v1/export${VoiceControl.query(q)}`, user, EXPORT_TIMEOUT_MS), res, true);
     }
 
-    /** Delete one or more recordings (ids "1,2,3"); history accounts only. */
+    /** Delete one or more recordings (ids "1,2,3"); environment administrators only. */
     async deleteRecordings(user: string, ids: string): Promise<{ deleted: number }> {
-        this.requireHistory(user);
+        this.requireAdminHistory(user);
         if (!/^[0-9]+(,[0-9]+)*$/.test(ids)) throw new Err(400, null, 'Nieprawidłowa lista nagrań');
         const res = await this.request(`/api/v1/recordings${VoiceControl.query({ ids })}`, user, TIMEOUT_MS, 'DELETE');
         return await res.json() as { deleted: number };

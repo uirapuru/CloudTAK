@@ -87,6 +87,7 @@ test('history only for VOICE_HISTORY_USERS, status says so, nothing reaches the 
 test('deleteRecordings: history accounts only, DELETE with ids, nothing sent otherwise', async () => {
     process.env.VOICE_URL = 'http://voice.test:8080';
     process.env.VOICE_HISTORY_USERS = 'administrator';
+    process.env.VOICE_ADMIN_USERS = 'administrator';
     const control = new VoiceControl();
     const calls: Array<{ url: string; method?: string }> = [];
     control.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -100,6 +101,7 @@ test('deleteRecordings: history accounts only, DELETE with ids, nothing sent oth
 
     assert.deepEqual(await control.deleteRecordings('administrator', '1,2'), { deleted: 2 });
     assert.deepEqual(calls, [{ url: 'http://voice.test:8080/api/v1/recordings?ids=1%2C2', method: 'DELETE' }]);
+    delete process.env.VOICE_ADMIN_USERS;
 });
 
 test('history: "*" lets every account in, VOICE_HISTORY_BLOCKED removes accounts (case-insensitive, trimmed)', () => {
@@ -134,4 +136,44 @@ test('requireHistory: 403 with the exact message for a blocked account', () => {
         err.status === 403 && err.message === 'Historia głosu jest wyłączona dla tego konta.');
     delete process.env.VOICE_HISTORY_USERS;
     delete process.env.VOICE_HISTORY_BLOCKED;
+});
+
+test('export and delete: only VOICE_ADMIN_USERS with history, exact 403, status carries admin', async () => {
+    process.env.VOICE_URL = 'http://voice.test:8080';
+    process.env.VOICE_HISTORY_USERS = '*';
+    delete process.env.VOICE_HISTORY_BLOCKED;
+    process.env.VOICE_ADMIN_USERS = ' Administrator ';
+    const control = new VoiceControl();
+    const calls: Array<{ url: string; method?: string }> = [];
+    control.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: urlOf(input), method: init?.method });
+        return new Response(JSON.stringify({ deleted: 1, items: [], channels: [] }), { status: 200 });
+    }) as typeof fetch;
+    const message = 'Usuwanie i eksport nagrań są dostępne tylko dla administratora środowiska.';
+    const forbidden = (err: { status: number; message: string }) => err.status === 403 && err.message === message;
+
+    await assert.rejects(control.deleteRecordings('operator', '1'), forbidden);
+    await assert.rejects(control.export('operator', {}, {} as never), forbidden);
+    assert.deepEqual(calls, []);
+
+    // single-recording listing stays open to every history account
+    assert.deepEqual((await control.recordings('operator', {})).items, []);
+    assert.equal((await control.deleteRecordings('ADMINISTRATOR', '1')).deleted, 1);
+
+    assert.equal((await control.status('operator')).admin, false);
+    assert.equal((await control.status('administrator')).admin, true);
+
+    // an admin blocked from history is not an admin
+    process.env.VOICE_HISTORY_BLOCKED = 'administrator';
+    assert.equal(control.canAdminHistory('administrator'), false);
+    delete process.env.VOICE_HISTORY_BLOCKED;
+
+    // empty = nobody, "*" = everyone with history
+    process.env.VOICE_ADMIN_USERS = '';
+    assert.equal(control.canAdminHistory('administrator'), false);
+    process.env.VOICE_ADMIN_USERS = '*';
+    assert.equal(control.canAdminHistory('operator'), true);
+
+    delete process.env.VOICE_HISTORY_USERS;
+    delete process.env.VOICE_ADMIN_USERS;
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_CHANNELS, deleteQuestion, withoutIds, mergeNewest, rangeQuery, speakingNow, toUnix, transcriptState, type VoiceRecording } from './voice.ts';
+import { ALL_CHANNELS, canAdmin, deleteQuestion, withoutIds, mergeNewest, rangeQuery, speakingNow, toUnix, transcriptState, type VoiceRecording } from './voice.ts';
 
 function rec(id: number, ts: number, extra: Partial<VoiceRecording> = {}): VoiceRecording {
     return {
@@ -50,5 +50,14 @@ describe('voice menu helpers', () => {
 
     it('drops deleted recordings from the list', () => {
         expect(withoutIds([rec(1, 1), rec(2, 2), rec(3, 3)], [1, 3]).map((r) => r.id)).toEqual([2]);
+    });
+});
+
+describe('voice admin controls', () => {
+    it('shows delete and export only when the server says admin', () => {
+        expect(canAdmin({ enabled: true, admin: true })).toBe(true);
+        expect(canAdmin({ enabled: true, admin: false })).toBe(false);
+        expect(canAdmin({ enabled: true })).toBe(false);
+        expect(canAdmin({ enabled: false, admin: true })).toBe(false);
     });
 });
